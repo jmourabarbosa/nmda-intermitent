@@ -47,6 +47,7 @@ def off_synchrony(st1, st2, cue, rng, n_perm=100):
 
 
 def trial_halves(cue, rng):
+    """Two halves of the trials, stratified by cue."""
     half = np.zeros(len(cue), int)
     for c in range(8):
         idx = rng.permutation(np.flatnonzero(cue == c))

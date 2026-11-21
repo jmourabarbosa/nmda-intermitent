@@ -16,8 +16,8 @@ import numpy as np
 import pandas as pd
 
 from . import onoff, paths, ratemodel
+from .onoff import STEP, WIN
 
-STEP, WIN = 10, 100
 SETS = {'top 5': ('top', 5), 'top 20': ('top', 20), 'top 50': ('top', 50), 'rand 5': ('random', 5),
         'rand 20': ('random', 20), 'rand 50': ('random', 50), 'all': ('all', None)}
 GAIN_GRID = 10 ** np.linspace(-2.6, -0.3, 10)

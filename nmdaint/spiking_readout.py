@@ -9,11 +9,10 @@ Correct trials only (memory held).
 """
 import numpy as np
 
-from . import decoder, onoff
+from . import decoder, onoff, population
+from .decoder import LAM, N_SHUFF, zscore
+from .onoff import STEP, WIN
 
-LAM = 1e4
-STEP, WIN = 10, 100
-N_SHUF = 30
 
 
 def windows(counts, t10, t_from=-50, t_to=1450):
@@ -26,20 +25,15 @@ def windows(counts, t10, t_from=-50, t_to=1450):
     return X[:, keep], tz[keep]
 
 
-def zscore(X):
-    sd = X.std(0)
-    return (X - X.mean(0)) / np.where(sd > 0, sd, 1)
-
-
 def decode(X, cue, rng, units):
     """z of the decoder for the cued location (trials, times) and the null z (shuffles, trials, times); X: window
     counts (trials, times, cells), cue: index 0-7, units: decoded cells."""
     z = np.full(X.shape[:2], np.nan)
-    zn = np.full((N_SHUF,) + X.shape[:2], np.nan)
+    zn = np.full((N_SHUFF,) + X.shape[:2], np.nan)
     for c in range(4):
         idx = np.where((cue == c) | (cue == c + 4))[0]
         y = (cue[idx] == c).astype(int)
-        Y = np.vstack([y[None], [rng.permutation(y) for _ in range(N_SHUF)]]).astype(float)
+        Y = np.vstack([y[None], [rng.permutation(y) for _ in range(N_SHUFF)]]).astype(float)
         p1 = decoder.quadratic_loo(X[idx][:, :, units], Y, LAM)
         o = np.where(y[None, :, None] == 1, p1, 1 - p1)                   # confidence of the true cue
         mu, sd = o[1:].mean((0, 1)), np.maximum(o[1:].std((0, 1)), 1e-300)
@@ -68,8 +62,7 @@ def read_session(d, seed):
     rng = np.random.default_rng(seed)
     X, tz = windows(d['counts'][d['held']], d['t10'])
     cue = d['cue'][d['held']]
-    for c in range(8):                 # trial halves (not used by the all-units decoder; they fix the random sequence)
-        rng.permutation(np.where(cue == c)[0])
+    population.trial_halves(cue, rng)      # not used by the all-units decoder; drawn as it fixes the random sequence
     z, st = states(X, cue, rng, np.where(X.sum((0, 1)) > 0)[0], tz)
     delay = onoff.windows(tz)[1]
     return dict(z=z, state=st, tz=tz, **onoff.stats(st, delay), mu_on=onoff.mu_on(np.nan_to_num(z)[:, delay], rng))

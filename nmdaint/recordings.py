@@ -24,13 +24,14 @@ from scipy.special import expit
 from scipy.stats import f_oneway
 
 from . import decoder, onoff
+from .decoder import LAM, N_SHUFF, zscore
+from .onoff import STEP, WIN
+from .population import trial_halves
 
-LAM = 10000.0
-N_SHUFF = 30
 KS = (5, 10, 20, 50, 100, 200)    # all drawn, as they fix the random-number sequence; the paper shows 5, 20, 50
 N_RAND = 10
 OFF_Z = 0.8416
-STEP, BOX, T_RANGE = 10, 100, (-400, 1400)
+T_RANGE = (-400, 1400)
 LEN_BINS = np.arange(0, 620, 20)
 
 
@@ -55,29 +56,12 @@ def rates(s, trials):
     spks = s['spks'][trials]
     n = spks.shape[1] // STEP
     counts = spks[:, :n * STEP].reshape(len(spks), n, STEP, -1).sum(2, dtype=np.float32)
-    w = BOX // STEP
+    w = WIN // STEP
     cs = np.concatenate([np.zeros_like(counts[:, :1]), np.cumsum(counts, 1)], 1)
-    R = (cs[:, w:] - cs[:, :-w]) / (BOX / 1000.0)
-    t = s['t0'] + BOX / 2 + STEP * np.arange(R.shape[1])
+    R = (cs[:, w:] - cs[:, :-w]) / (WIN / 1000.0)
+    t = s['t0'] + WIN / 2 + STEP * np.arange(R.shape[1])
     keep = (t >= T_RANGE[0]) & (t <= T_RANGE[1])
     return t[keep], R[:, keep]
-
-
-def zscore(R, ref=None):
-    """z-score R across trials with the mean and SD of ref (default R itself); an SD of 0 is replaced by 1."""
-    ref = R if ref is None else ref
-    sd = ref.std(0)
-    sd[sd == 0] = 1
-    return (R - ref.mean(0)) / sd
-
-
-def trial_halves(cue, rng):
-    """Two halves of the trials, stratified by cue."""
-    half = np.zeros(len(cue), int)
-    for c in range(8):
-        idx = rng.permutation(np.flatnonzero(cue == c))
-        half[idx[len(idx) // 2:]] = 1
-    return half
 
 
 def decoder_z(C):

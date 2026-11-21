@@ -15,6 +15,7 @@ is close to the full fit, and its leave-one-out predictions are exact.
 import numpy as np
 from scipy.special import expit
 
+LAM, N_SHUFF = 10000.0, 30    # L2 penalty and number of label shuffles, for the recordings and the network alike
 C_INT = 1.0        # intercept feature
 MAX_NEWTON = 50
 GRAD_TOL = 1e-9
@@ -107,3 +108,11 @@ def quadratic_loo(X, Y, lam):
         F = ((R @ U) * g) @ U.T                                  # fitted logits
         o[:, :, t] = expit(F + h / (1 - h / 4) * (F / 4 - R))
     return o
+
+
+def zscore(R, ref=None):
+    """z-score R across trials with the mean and SD of ref (default R itself); an SD of 0 is replaced by 1."""
+    ref = R if ref is None else ref
+    sd = ref.std(0)
+    sd[sd == 0] = 1
+    return (R - ref.mean(0)) / sd

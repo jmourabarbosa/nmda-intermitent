@@ -14,12 +14,12 @@ import numpy as np
 from scipy.special import expit
 
 from . import decoder, onoff, ratemodel, readout, recordings
+from .onoff import STEP, WIN
 
 N_UNITS, F_TUNED, N_PER_CUE, GAIN_SD = 330, 0.3, 70, 0.1
 LEVELS = {'weak': 3.2, 'medium': 4.6, 'strong': 7.8}          # tuning k (Hz at a pool rate of 50 Hz)
 TARGETS = {'weak': 'rand 20', 'medium': 'all', 'strong': 'top 20'}   # the data's decoder each level is matched to
 N_SESSIONS = 8
-STEP, WIN = 10, 100
 GRID = 10 ** np.linspace(-3, 0, 25)
 
 
@@ -48,9 +48,9 @@ def session(k, seed):
             lam = g[i] * (b[None] + amp[None] * drive) / 1000.0
             counts[i] = r.poisson(lam[:n_b * STEP].reshape(n_b, STEP, N_UNITS).sum(1))
         cs = np.concatenate([np.zeros_like(counts[:, :1]), np.cumsum(counts, 1)], 1)
-        Z = recordings.zscore(((cs[:, w:] - cs[:, :-w]) / (WIN / 1000.0))[:, keep])
-        Y = np.stack([y] + [r.permutation(y) for _ in range(recordings.N_SHUFF)])
-        p = expit(decoder.ridge_logistic_loo(Z.transpose(1, 0, 2), Y, recordings.LAM)[0])
+        Z = decoder.zscore(((cs[:, w:] - cs[:, :-w]) / (WIN / 1000.0))[:, keep])
+        Y = np.stack([y] + [r.permutation(y) for _ in range(decoder.N_SHUFF)])
+        p = expit(decoder.ridge_logistic_loo(Z.transpose(1, 0, 2), Y, decoder.LAM)[0])
         conf = np.where(y[None, None] == 1, p, 1 - p).transpose(0, 2, 1)
         z = np.array([recordings.decoder_z(conf[:, i]) for i in range(len(y))])
         st = np.array([onoff.label(z[i, sw][None], recordings.null_threshold(conf[:, i][:, sw]), off_z=recordings.OFF_Z)[0]

@@ -10,7 +10,7 @@ The decoding strength mu_on is the upper mean of a two-component Gaussian mixtur
 import numpy as np
 from sklearn.mixture import GaussianMixture
 
-STEP = 10                  # ms between time points
+STEP, WIN = 10, 100        # ms between time points; ms of the windows in which rates are counted
 ON_Z, OFF_Z = 1.96, 0.84   # OFF_Z of the recordings is 0.8416 (recordings.OFF_Z); see BUGS.md
 MIN_OFF = 5                # time points
 STATE_WIN, DELAY = (0, 1400), (500, 1400)
