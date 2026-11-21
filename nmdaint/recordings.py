@@ -56,9 +56,7 @@ def rates(s, trials):
     spks = s['spks'][trials]
     n = spks.shape[1] // STEP
     counts = spks[:, :n * STEP].reshape(len(spks), n, STEP, -1).sum(2, dtype=np.float32)
-    w = WIN // STEP
-    cs = np.concatenate([np.zeros_like(counts[:, :1]), np.cumsum(counts, 1)], 1)
-    R = (cs[:, w:] - cs[:, :-w]) / (WIN / 1000.0)
+    R = onoff.window_sum(counts, WIN // STEP) / (WIN / 1000.0)
     t = s['t0'] + WIN / 2 + STEP * np.arange(R.shape[1])
     keep = (t >= T_RANGE[0]) & (t <= T_RANGE[1])
     return t[keep], R[:, keep]

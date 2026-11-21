@@ -12,6 +12,8 @@ States are labelled as in the recordings (onoff.label); the On threshold comes f
 The seven decoded populations: the 5, 20 and 50 most cue-selective neurons, 5, 20 and 50 random neurons, and all
 neurons. The model is fitted to 'all' only (fit.py); the others are predictions.
 """
+import functools
+
 import numpy as np
 import pandas as pd
 
@@ -28,6 +30,7 @@ LOSS_STATS = (('off_per_trial', 'n_off', 0.3), ('off_mean_ms', 'off_mean', 20.0)
 W_HIST = 50
 
 
+@functools.cache
 def rho_from_data():
     """Share of the read-out noise that is constant within a trial, per decoded population: the recordings' pre-cue z
     autocorrelation at 200 ms (beyond the 100 ms windows; random draws averaged within each session), mean over
@@ -37,7 +40,11 @@ def rho_from_data():
     return {lab: float(round(m[lab], 2)) for lab in SETS}
 
 
-RHO = rho_from_data()
+def __getattr__(name):
+    """readout.RHO: rho_from_data(), read from the recordings' results when first used (one dict, kept)."""
+    if name == 'RHO':
+        return rho_from_data()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def load_data():
@@ -59,8 +66,7 @@ def load_data():
 
 def rate_diff(sim, t_from=-100):
     """Cued minus uncued rate in 100 ms windows every 10 ms, and the window centres (from t_from ms)."""
-    c = np.cumsum(np.c_[np.zeros(len(sim['rc'])), sim['rc'] - sim['ru']], axis=1)
-    dw = ((c[:, WIN:] - c[:, :-WIN]) / WIN)[:, ::STEP]
+    dw = (onoff.window_sum(sim['rc'] - sim['ru'], WIN) / WIN)[:, ::STEP]             # 1 ms samples
     tz = sim['t'][0] + np.arange(dw.shape[1]) * STEP + WIN / 2
     return dw[:, tz >= t_from], tz[tz >= t_from]
 
@@ -69,8 +75,8 @@ def noise(shape, rho, rng):
     """Read-out noise eta: running sums of white noise over 100 ms windows (variance 1 - rho) plus a per-trial
     offset (variance rho)."""
     k = WIN // STEP
-    c = np.cumsum(np.c_[np.zeros(shape[0]), rng.standard_normal((shape[0], shape[1] + k - 1))], axis=1)
-    return np.sqrt(1 - rho) * (c[:, k:] - c[:, :-k]) / np.sqrt(k) + np.sqrt(rho) * rng.standard_normal((shape[0], 1))
+    eps = onoff.window_sum(rng.standard_normal((shape[0], shape[1] + k - 1)), k) / np.sqrt(k)
+    return np.sqrt(1 - rho) * eps + np.sqrt(rho) * rng.standard_normal((shape[0], 1))
 
 
 def null_threshold(shape, rho, rng, n_rep=3):
@@ -101,13 +107,13 @@ def evaluate(p, ses, n_trials=1056, seed=0, sets=tuple(SETS), sim=None, gains=No
     # the 20-unit and all-units populations draw first: their noise stays the one drawn when every top and every
     # random population used the 20-unit rho
     for lab in sorted(sets, key=lambda l: l not in ('top 20', 'rand 20', 'all')):
-        rho = RHO[lab]
+        rho = rho_from_data()[lab]
         if rho not in cache:                  # populations with the same rho share the noise draw
             eta = noise(dw.shape, rho, rng)
             mus = gain_curve(dw, eta, delay, rng) if gains is None else None
             cache[rho] = eta, mus, null_threshold(dw.shape, rho, rng)
     for lab in sets:
-        eta, mus, thr = cache[RHO[lab]]
+        eta, mus, thr = cache[rho_from_data()[lab]]
         c = gain_for(ses[lab]['mu_on'].mean(), mus) if gains is None else gains[lab]
         state = onoff.label(c * dw + eta, thr, valid)
         out['sets'][lab] = dict(gain=c, mus=mus, z=c * dw + eta, state=state, **onoff.stats(state, delay))

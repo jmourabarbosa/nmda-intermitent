@@ -47,8 +47,7 @@ def session(k, seed):
             drive = np.where(pool[None], rA[i][:, None], rB[i][:, None]) / 50.0
             lam = g[i] * (b[None] + amp[None] * drive) / 1000.0
             counts[i] = r.poisson(lam[:n_b * STEP].reshape(n_b, STEP, N_UNITS).sum(1))
-        cs = np.concatenate([np.zeros_like(counts[:, :1]), np.cumsum(counts, 1)], 1)
-        Z = decoder.zscore(((cs[:, w:] - cs[:, :-w]) / (WIN / 1000.0))[:, keep])
+        Z = decoder.zscore((onoff.window_sum(counts, w) / (WIN / 1000.0))[:, keep])
         Y = np.stack([y] + [r.permutation(y) for _ in range(decoder.N_SHUFF)])
         p = expit(decoder.ridge_logistic_loo(Z.transpose(1, 0, 2), Y, decoder.LAM)[0])
         conf = np.where(y[None, None] == 1, p, 1 - p).transpose(0, 2, 1)
@@ -77,7 +76,6 @@ def session(k, seed):
         S = onoff.stats(st, del_sw)
         out.update({f'{name}_{m}': float(S[m]) for m in ('n_off', 'n_on', 'frac_off')})
     mm = sim['m'][:, :n_b * STEP].reshape(len(y), n_b, STEP).mean(2)       # true dips, in the same 100 ms windows
-    cm = np.concatenate([np.zeros((len(y), 1)), np.cumsum(mm, 1)], 1)
-    dip = ((1 - (cm[:, w:] - cm[:, :-w]) / w)[:, keep] > 0.5 * ratemodel.FIT['nmda']['dip_depth'])[:, sw]
+    dip = ((1 - onoff.window_sum(mm, w) / w)[:, keep] > 0.5 * ratemodel.FIT['nmda']['dip_depth'])[:, sw]
     example = dict(tt=tt, z_pipeline=z_p[0], z_shortcut=z_s[0], dip=dip[0])
     return out, example

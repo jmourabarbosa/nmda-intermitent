@@ -17,9 +17,7 @@ from .onoff import STEP, WIN
 
 def windows(counts, t10, t_from=-50, t_to=1450):
     """(trials, windows, cells) counts in 100 ms windows every 10 ms, and window centres (ms from cue onset)."""
-    k = WIN // STEP
-    c = np.cumsum(np.concatenate([np.zeros_like(counts[:, :1], dtype=np.int32), counts.astype(np.int32)], 1), 1)
-    X = (c[:, k:] - c[:, :-k]).astype(np.float64)
+    X = onoff.window_sum(counts.astype(np.int32), WIN // STEP).astype(np.float64)
     tz = t10[:X.shape[1]] + WIN / 2
     keep = (tz >= t_from) & (tz <= t_to)
     return X[:, keep], tz[keep]

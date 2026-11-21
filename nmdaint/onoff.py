@@ -21,6 +21,12 @@ def windows(t):
     return (t >= STATE_WIN[0]) & (t <= STATE_WIN[1]), (t >= DELAY[0]) & (t <= DELAY[1])
 
 
+def window_sum(x, k):
+    """Sums of k consecutive samples along axis 1, one per starting sample (running sums), in the dtype of x."""
+    c = np.cumsum(np.concatenate([np.zeros_like(x[:, :1]), x], 1), 1)
+    return c[:, k:] - c[:, :-k]
+
+
 def runs(mask):
     """(start, stop) index pairs of the runs of True in a 1-d boolean array."""
     a = np.diff(np.r_[0, mask.astype(int), 0])
