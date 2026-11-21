@@ -46,7 +46,8 @@ short-term-plasticity variant), and the spiking ring-attractor network.
 ## Running
 
 Data: the 25 sessions (`yymmdd.mat`) of Panichello et al. (2024), Dryad doi:10.5061/dryad.kkwh70sct, mirrored at
-github.com/jmourabarbosa/panichello. By default they are read from `../panichello`; set `NMDAINT_DATA` otherwise.
+github.com/jmourabarbosa/panichello. By default they are read from `../panichello/with_errors`
+(the files with the stop condition of each trial); set `NMDAINT_DATA` otherwise.
 
 ```
 pip install -e .                    # Python 3.11-3.13; versions in requirements.txt

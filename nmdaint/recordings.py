@@ -40,13 +40,14 @@ def monkey(session):
 
 def load(path):
     """One session file: spikes (trials x 1 ms x units), cue index 0-7, cue angle (rad) of each index, the index of
-    the opposite cue, correct (bool)."""
+    the opposite cue, correct (bool) and the stop condition of each trial ('correct', 'incorrect', 'fix_break',
+    'target_break' or 'terminated')."""
     d = loadmat(path, simplify_cells=True)
     cue = d['cueAngIdx'].astype(int) - 1
     ang = np.array([np.angle(np.mean(np.exp(1j * d['cueAng'][cue == c]))) for c in range(8)])
     opp = np.array([np.argmin(np.abs(np.angle(np.exp(1j * (ang - a - np.pi))))) for a in ang])
     return dict(name=os.path.basename(path)[:-4], spks=d['spks'], t0=d['tc'][0] - 0.5, cue=cue, cue_ang=ang, opp=opp,
-                correct=d['isCorr'].astype(bool))
+                correct=d['isCorr'].astype(bool), stop=np.array([str(x) for x in d['stopCondition']]))
 
 
 def rates(s, trials):
@@ -111,6 +112,7 @@ class Session:
         self.name, self.opp, self.cue_ang = s['name'], s['opp'], s['cue_ang']
         self.trial_index = np.flatnonzero(s['correct'])
         self.error_index = np.flatnonzero(~s['correct'])
+        self.stop = s['stop']
         self.t, R = rates(s, s['correct'])
         _, Re = rates(s, ~s['correct'])
         self.cue, self.cue_err = s['cue'][s['correct']], s['cue'][~s['correct']]

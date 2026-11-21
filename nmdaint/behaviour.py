@@ -1,9 +1,10 @@
 """Off states and errors in the recordings.
 
-Per trial (correct and error trials, all-units decoder; onoff.trial_stats): fraction of the delay Off, number of Off
-periods and whether the delay ends Off; and whether the previous trial was an error.
+Per trial (all-units decoder; onoff.trial_stats): fraction of the delay Off, number of Off periods and whether the
+delay ends Off; and whether the previous trial was not rewarded. Errors are wrong-target responses; trials that ended
+otherwise (fixation or target breaks, stopped by the experimenter) are left out (select).
 
-glmm: a logistic mixed model of errors on these four statistics together, all trials,
+glmm: a logistic mixed model of errors on these four statistics together, all selected trials,
     error ~ z(frac_off) + z(n_off) + z(end_off) + z(prev_error) + cue + monkey + (1 + z(each statistic) || session),
 with the statistics z-scored within each session (so only within-session variation is used), cue location and
 monkey as fixed effects and uncorrelated random intercepts and slopes per session, fitted with the Laplace
@@ -102,22 +103,30 @@ def zscore_within(d, cols):
     return d
 
 
-def glmm(trials):
-    """trials: one row per trial (session, trial_index, monkey, cue, correct and the Off statistics). Returns the
-    weight of each statistic (one row per statistic) and the session weights (one row per statistic and session)."""
+def select(trials):
+    """The trials of the behavioural analysis: correct trials and wrong-target errors (stop condition 'incorrect').
+    Fixation breaks, target breaks and trials stopped by the experimenter are left out, as they are not responses from
+    memory. prev_error: the previous trial of the session, of any kind, was not rewarded (first trial: 0)."""
     d = trials.sort_values(['session', 'trial_index']).copy()
+    d['prev_error'] = (1 - d.groupby('session').correct.shift(1)).fillna(0)
+    return d[d.stop.isin(('correct', 'incorrect'))]
+
+
+def glmm(trials, stats=STATS):
+    """trials: one row per trial, from select (session, monkey, cue, correct, prev_error and the Off statistics). Returns the
+    weight of each statistic (one row per statistic) and the session weights (one row per statistic and session)."""
+    d = trials.copy()
     d['error'] = 1 - d['correct']
-    d['prev_error'] = d.groupby('session').error.shift(1).fillna(0)      # first trial of a session: 0
     d['session'] = d['session'].astype(str)
-    d = zscore_within(d, STATS)
+    d = zscore_within(d, stats)
     covariates = np.column_stack([(d[col] == v).values.astype(float) for col in ('monkey', 'cue')
                                   for v in sorted(d[col].unique())[1:]])    # monkey and cue location
-    Z = np.column_stack([np.ones(len(d))] + [d['z_' + s].values for s in STATS])   # intercept and the four statistics
+    Z = np.column_stack([np.ones(len(d))] + [d['z_' + s].values for s in stats])   # intercept and the statistics
     y, groups = d.error.values, d.session.values
     m = GLMM(np.column_stack([Z, covariates]), Z, y, groups).fit()
     effects, sd = m.session_effects()
     fixed, weights = [], []
-    for k, s in enumerate(STATS, start=1):
+    for k, s in enumerate(stats, start=1):
         others = [i for i in range(Z.shape[1]) if i != k]
         m0 = GLMM(np.column_stack([Z[:, others], covariates]), Z, y, groups).fit(start=np.delete(m.theta, k))
         # (without this weight, same random slopes; started from the full fit)
@@ -150,16 +159,16 @@ def held_curves(taus, held, n):
     return fine, np.array([np.interp(np.log(fine), np.log(taus), H[:, j]) for j in range(NB)]).T
 
 
-def best_tau(k, n, Hf):
+def best_tau(k, n, Hf, g=G):
     """Indices of the best (tau, p0) for k correct of n trials per bin; k, n may be stacked (resamples x NB)."""
-    p = np.clip(P0[None, :, None] * (Hf + G * (1 - Hf))[:, None, :], 1e-9, 1 - 1e-9)
+    p = np.clip(P0[None, :, None] * (Hf + g * (1 - Hf))[:, None, :], 1e-9, 1 - 1e-9)
     ll = np.tensordot(np.atleast_2d(k), np.log(p), (1, 2)) + np.tensordot(np.atleast_2d(n - k), np.log(1 - p), (1, 2))
     best = ll.reshape(len(ll), -1).argmax(1)
     i, j = np.unravel_index(best, ll.shape[1:])
     return (i, j) if np.ndim(k) > 1 else (i[0], j[0])
 
 
-def fit_tau(trials, fine, Hf, seed=0):
+def fit_tau(trials, fine, Hf, seed=0, g=G):
     """Best tau_N and p0 for all trials pooled, the bootstrap distribution of tau_N (sessions resampled within each
     monkey, so that every resample keeps each monkey's number of sessions), and the data per Off bin (correct k,
     trials n)."""
@@ -168,12 +177,12 @@ def fit_tau(trials, fine, Hf, seed=0):
     ks = np.array([np.bincount(b[s == x], weights=c[s == x], minlength=NB) for x in names])
     ns = np.array([np.bincount(b[s == x], minlength=NB) for x in names])
     k, n = ks.sum(0), ns.sum(0)
-    i, j = best_tau(k, n, Hf)
+    i, j = best_tau(k, n, Hf, g)
     monkey = trials.groupby('session').monkey.first()[names].values
     groups = [np.flatnonzero(monkey == m) for m in np.unique(monkey)]
     rng = np.random.default_rng(seed)
     idx = np.array([np.concatenate([rng.choice(g, len(g)) for g in groups]) for _ in range(N_BOOT)])
-    boot = np.concatenate([fine[best_tau(ks[ix].sum(1), ns[ix].sum(1), Hf)[0]] for ix in np.array_split(idx, 20)])   # in chunks
+    boot = np.concatenate([fine[best_tau(ks[ix].sum(1), ns[ix].sum(1), Hf, g)[0]] for ix in np.array_split(idx, 20)])   # in chunks
     return dict(tau=fine[i], p0=P0[j], held=Hf[i], boot=boot, k=k, n=n)
 
 

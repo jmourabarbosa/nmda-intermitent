@@ -37,8 +37,11 @@ population (the original used the 20-unit values for the 5- and 50-unit populati
 (Fig. 3b) has other predictors, the tau sweep uses the gain of the
 other figures (0.0512 instead of its own calibration, 0.0487; tau_N 125 instead of 123 ms), stops at 750 ms (the
 model does not load the memory with slower traces) and its bootstrap resamples sessions within each monkey
-(10,000 resamples), and Fig. 2 plots the
-statistics against decoding strength.
+(10,000 resamples), Fig. 2 plots the
+statistics against decoding strength, and the errors of Fig. 3b-d are wrong-target responses only (829 of the 2,278
+unrewarded trials; the files with the stop condition of each trial show that 1,261 were fixation breaks, 175 target
+breaks and 13 stopped by the experimenter). With these errors tau_N is 173 ms (144-200) instead of 125 ms, and
+ending Off no longer predicts errors once total Off time is in the model.
 
 ## D. Stated in the Methods instead of fixed
 

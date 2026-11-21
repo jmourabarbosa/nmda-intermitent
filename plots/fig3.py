@@ -19,7 +19,7 @@ def stars(p):
     return '***' if p < 0.001 else '**' if p < 0.01 else '*' if p < 0.05 else 'n.s.'
 
 
-XLIM_D = (50, 300)               # d: x axis, log-symmetric about the ~125 ms fit
+XLIM_D = (50, 300)               # d: x axis (ms, log scale)
 
 
 def draw(single_dip, glmm, weights, tau):
