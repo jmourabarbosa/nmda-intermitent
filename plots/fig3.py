@@ -18,7 +18,7 @@ def stars(p):
     return '***' if p < 0.001 else '**' if p < 0.01 else '*' if p < 0.05 else 'n.s.'
 
 
-XLIM_D, BIN_D = (125, 210), 5   # d: x axis and histogram bins (ms); samples outside are not drawn
+XLIM_D, BIN_D = (115, 235), 5   # d: x axis and histogram bins (ms); samples outside are not drawn
 
 
 def draw(single_dip, glmm, weights, tau):

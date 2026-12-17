@@ -6,15 +6,16 @@ with the intercept entering as a constant feature 1 that is penalised like a uni
 method to max |gradient| < GRAD_TOL (in unit space when units + 1 <= trials, in trial space otherwise; same
 objective). Leave-one-trial-out predictions by the approximate leave-one-out correction for ridge GLMs
 (Rad & Maleki 2018):  eta_-i = eta_i + (p_i - y_i) h_i / (1 - v_i h_i),  h_i = x_i' (X' V X + lam I)^-1 x_i.
-Several label vectors (the true labels and label shuffles) are fitted at once. The recordings and the spiking
-network use the same decoder.
+Several label vectors (the true labels and label shuffles) are fitted at once.
 
-LAM maximises the leave-one-out accuracy of the all-units decoder over the sessions (scripts/lambda_cv.py).
+quadratic_loo: the spiking network's decoder. The same objective with the logistic loss replaced by its
+second-order expansion at w = 0 (one Newton step from zero); at lam = 10,000 the fitted logits are tiny, so this
+is close to the full fit, and its leave-one-out predictions are exact.
 """
 import numpy as np
 from scipy.special import expit
 
-LAM, N_SHUFF = 100.0, 30      # L2 penalty and number of label shuffles, for the recordings and the network alike
+LAM, N_SHUFF = 10000.0, 30    # L2 penalty and number of label shuffles, for the recordings and the network alike
 C_INT = 1.0        # intercept feature
 MAX_NEWTON = 50
 GRAD_TOL = 1e-9
@@ -91,6 +92,22 @@ def ridge_logistic_weights(X, Y, lam, chunk=16):
             a -= np.linalg.solve((p * (1 - p))[..., None] * Kb + I, r)
         out.append((Xa.transpose(0, 2, 1)[:, None] @ a)[..., 0])
     return np.concatenate(out)
+
+
+def quadratic_loo(X, Y, lam):
+    """X: (n, T, d) features, Y: (S, n) label sets in {0, 1}. Returns leave-one-out probabilities of label 1,
+    (S, n, T)."""
+    n, n_t, _ = X.shape
+    R = Y - 0.5
+    o = np.empty((len(Y), n, n_t))
+    for t in range(n_t):
+        Z = np.c_[X[:, t], np.ones(n)]
+        e, U = np.linalg.eigh(Z @ Z.T)
+        g = np.maximum(e, 0) / (np.maximum(e, 0) / 4 + lam)      # hat matrix U diag(g) U'
+        h = (U ** 2) @ g
+        F = ((R @ U) * g) @ U.T                                  # fitted logits
+        o[:, :, t] = expit(F + h / (1 - h / 4) * (F / 4 - R))
+    return o
 
 
 def zscore(R, ref=None):

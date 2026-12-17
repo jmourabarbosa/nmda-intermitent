@@ -13,14 +13,13 @@ A2. **State-length histograms.** The data's table puts states of exactly 600 ms 
 
 ## B. Statements of the paper that this repository cannot reproduce
 
-B1. **The pre-cue z SD of 1.05-1.06 per decoded population** (Methods, read-out) is not stored by
-   `scripts/recordings.py` (only the autocorrelation is); recomputed separately: 1.049-1.061 for the seven populations.
-B2. **"With depression, On states were too short"** (Methods, STP model): the STP model with depression is not in this
-   repository, and the statement was checked with the original decoder penalty only.
+B1. **The pre-cue z SD of 1.06 per decoded population** (Methods, read-out) is not stored by `scripts/recordings.py`
+   (only the autocorrelation is). Recomputed in the audit below: 1.060-1.064 for the seven populations, so the
+   statement is correct.
+B2. **"With depression, On states were too short (112 vs 172 ms in the data)"** (Methods, STP model): 172 ms is the
+   data's mean On length; 112 ms comes from the STP model with depression, which is not in this repository.
 
 ## C. Checks of the refactored code against the original outputs
-
-Made with the original decoder penalty, before the penalty was chosen by cross-validation (`scripts/lambda_cv.py`).
 
 | step | compared with | result |
 |---|---|---|
@@ -33,18 +32,20 @@ Made with the original decoder penalty, before the penalty was chosen by cross-v
 | On/Off tuning, Procrustes and PCA plane, network | `tuning_on_off.npz`, `figures/spiking/*.csv` | identical |
 | synthetic validation, 24 sessions | `readout_suppl_handoff/data/synthetic_sessions.csv` | identical |
 
-Analyses that differ from the original on purpose: the decoder's penalty is chosen by leave-one-out accuracy (Fig.
-S5) and the spiking network is decoded with the same decoder as the recordings, the share rho of the read-out noise
-is measured for each decoded population (the original used the 20-unit values for the 5- and 50-unit populations),
-the mixed model of errors (Fig. 3b) has other predictors, the tau sweep uses the gain of the other figures, stops at
-750 ms (the model does not load the memory with slower traces) and its bootstrap resamples sessions within each
-monkey (10,000 resamples), Fig. 2 plots the statistics against decoding strength, and the errors of Fig. 3b-d are
-wrong-target responses only (829 of the 2,278 unrewarded trials; the files with the stop condition of each trial show
-that 1,261 were fixation breaks, 175 target breaks and 13 stopped by the experimenter).
+Analyses that differ from the original on purpose: the share rho of the read-out noise is measured for each decoded
+population (the original used the 20-unit values for the 5- and 50-unit populations), the mixed model of errors
+(Fig. 3b) has other predictors, the tau sweep uses the gain of the
+other figures (0.0512 instead of its own calibration, 0.0487; tau_N 125 instead of 123 ms), stops at 750 ms (the
+model does not load the memory with slower traces) and its bootstrap resamples sessions within each monkey
+(10,000 resamples), Fig. 2 plots the
+statistics against decoding strength, and the errors of Fig. 3b-d are wrong-target responses only (829 of the 2,278
+unrewarded trials; the files with the stop condition of each trial show that 1,261 were fixation breaks, 175 target
+breaks and 13 stopped by the experimenter). With these errors tau_N is 173 ms (144-200) instead of 125 ms, and
+ending Off no longer predicts errors once total Off time is in the model.
 
 ## D. Stated in the Methods instead of fixed
 
 The gain calibration leaves the model's decoding strength 1-5% below the
 data's (`readout.gain_curve`: running maximum over 10 gains), and the fit loss varies between simulation seeds
-(NMDA 11.2 +- 0.4, STP 13.6 +- 0.5 on all neurons; 72 +- 2 and 120 +- 2 summed over the populations; 10 seeds), with
-some fitted parameters on their search bounds (NMDA w_s and dip_rate).
+(NMDA 9.9 +- 0.3, STP 9.7 +- 0.3 on all neurons; 73 +- 2 and 79 +- 2 summed over the populations; 10 seeds), with
+some fitted parameters on their search bounds.
