@@ -1,13 +1,14 @@
 """Read-out of the spiking network like the recordings.
 
-Recorded cells: spike counts in 100 ms windows every 10 ms. For each cue and its opposite cue (4 pairs) and each
-time point, decoder.quadratic_loo (lam = 10,000, on counts) gives leave-one-out confidences of the true cue, with
+Recorded cells: spike counts in 100 ms windows every 10 ms, z-scored across trials. For each cue and its opposite
+cue (4 pairs) and each time point, decoder.ridge_logistic_loo gives leave-one-out confidences of the true cue, with
 the true labels and 30 label shuffles; the true confidence is z-scored against the mean and SD of the shuffles over
 trials and shuffles of the pair at each time point (the recordings use each trial's own shuffles). On
 threshold: 95th percentile of the cluster masses of the shuffles' z (onoff.null_threshold); Off below 0.84.
 Correct trials only (memory held).
 """
 import numpy as np
+from scipy.special import expit
 
 from . import decoder, onoff, population
 from .decoder import LAM, N_SHUFF, zscore
@@ -32,7 +33,8 @@ def decode(X, cue, rng, units):
         idx = np.where((cue == c) | (cue == c + 4))[0]
         y = (cue[idx] == c).astype(int)
         Y = np.vstack([y[None], [rng.permutation(y) for _ in range(N_SHUFF)]]).astype(float)
-        p1 = decoder.quadratic_loo(X[idx][:, :, units], Y, LAM)
+        Xz = zscore(X[idx][:, :, units]).transpose(1, 0, 2)                # times, trials, cells
+        p1 = expit(decoder.ridge_logistic_loo(Xz, Y, LAM)[0]).transpose(0, 2, 1)
         o = np.where(y[None, :, None] == 1, p1, 1 - p1)                   # confidence of the true cue
         mu, sd = o[1:].mean((0, 1)), np.maximum(o[1:].std((0, 1)), 1e-300)
         z[idx], zn[:, idx] = (o[0] - mu) / sd, (o[1:] - mu) / sd

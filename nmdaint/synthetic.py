@@ -4,7 +4,7 @@ The fitted rate model is simulated for two cue locations A and B (the pools swap
 synthetic neurons: a fraction F_TUNED follows pool A or pool B (half each), the others are untuned;
     rate_i(t) = g_trial (b_i + k a_i r_pool(t) / 50 Hz),  b_i lognormal (median 5 Hz), a_i ~ U(0.5, 1.5),
 g_trial ~ N(1, GAIN_SD) shared by all neurons of a trial; Poisson spikes at 1 ms. The spikes go through the
-recordings' pipeline (100 ms windows, z-scored rates, decoder.ridge_logistic_loo with lam = 10,000, 30 label
+recordings' pipeline (100 ms windows, z-scored rates, decoder.ridge_logistic_loo, 30 label
 shuffles, recordings.decoder_z / null_threshold, On/Off labels), and, on the same trials, through the model read-out
 with its gain calibrated to the pipeline's mu_on and its noise share rho set to the pipeline's pre-cue z
 autocorrelation at 200 ms. Three tuning strengths k, chosen so that the pipeline's mu_on is near the data's
@@ -17,7 +17,7 @@ from . import decoder, onoff, ratemodel, readout, recordings
 from .onoff import STEP, WIN
 
 N_UNITS, F_TUNED, N_PER_CUE, GAIN_SD = 330, 0.3, 70, 0.1
-LEVELS = {'weak': 3.2, 'medium': 4.6, 'strong': 7.8}          # tuning k (Hz at a pool rate of 50 Hz)
+LEVELS = {'weak': 4.7, 'medium': 6.8, 'strong': 60.0}          # tuning k (Hz at a pool rate of 50 Hz)
 TARGETS = {'weak': 'rand 20', 'medium': 'all', 'strong': 'top 20'}   # the data's decoder each level is matched to
 N_SESSIONS = 8
 GRID = 10 ** np.linspace(-3, 0, 25)

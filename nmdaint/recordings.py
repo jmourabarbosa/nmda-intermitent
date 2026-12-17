@@ -7,7 +7,7 @@ Per session, correct trials:
   rates     spike counts in 100 ms windows every 10 ms (window centres -400 ... 1,400 ms), in Hz, z-scored across
             trials for each unit and time point.
   decoder   for each cue and its opposite cue (4 pairs) and each time point, decoder.ridge_logistic_loo with
-            lam = 10,000 (leave-one-trial-out), for the true labels and N_SHUFF label shuffles. Confidence = the
+            lam = decoder.LAM (leave-one-trial-out), for the true labels and N_SHUFF label shuffles. Confidence = the
             probability given to the trial's true cue.
   z         the true confidence against the shuffles at each time point (decoder_z); the On threshold of each trial
             comes from its shuffles (null_threshold); states are labelled 0-1,400 ms (onoff.label, Off below 0.8416).
