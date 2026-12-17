@@ -8,7 +8,7 @@ from nmdaint.behaviour import wilson
 from .style import C_FIT, C_STP, GREY, INK, limits
 
 DPI = 300
-STATS = {'frac_off': 'Total Off time', 'n_off': '# Off states', 'end_off': 'Ends Off', 'prev_error': 'Previous error'}
+STATS = {'frac_off': 'Total Off time', 'n_off': '# Off states', 'end_off': 'Ends Off', 'prev_error': 'Previous unrewarded'}
 
 
 def letter(ax, txt, x=-0.3, y=1.04):
