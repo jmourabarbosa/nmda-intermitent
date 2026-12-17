@@ -69,7 +69,7 @@ def draw(single_dip, glmm, weights, tau):
     bx.errorbar(cen, pk, yerr=[pk - lo, hi - pk], fmt='o', ms=3, color=INK, elinewidth=0.6, capsize=0)
     xmax = cen[-1] + (cen[1] - cen[0]) / 2                     # the delay window (ms)
     bx.set_xlim(0, xmax); bx.set_xticks(np.linspace(0, xmax, 4))
-    limits(bx, 'y', 0.5, 1, np.r_[lo, hi, t['p_correct_model']], [0.5, 0.75, 1], ['0.5', '', '1']); bx.yaxis.labelpad = -6
+    limits(bx, 'y', 0.85, 1, np.r_[lo, hi, t['p_correct_model']], [0.85, 0.9, 0.95, 1], ['', '0.9', '', '1']); bx.yaxis.labelpad = 1
     bx.set_xlabel('Total Off time (ms)'); bx.set_ylabel('Fraction correct')
     bx.text(1 / 30, 0.24, 'Monkeys', fontsize=6.5, color=INK, transform=bx.transAxes)
     bx.text(1 / 30, 0.08, rf"NMDA, $\tau_N$ = {float(t['tau']):.0f} ms", fontsize=6.5, color=C_FIT, transform=bx.transAxes)
