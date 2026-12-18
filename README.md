@@ -19,7 +19,7 @@ short-term-plasticity variant), and the spiking ring-attractor network.
 | module | what it does |
 |---|---|
 | `onoff.py` | On/Off states: labelling of a decoding z score, cluster-mass threshold from a null, state statistics, decoding strength (mu_on). Shared by data, rate model and spiking network. |
-| `decoder.py` | decoders of the cued vs the opposite location: L2 logistic regression with approximate leave-one-out (recordings), its quadratic version with exact leave-one-out (spiking network) |
+| `decoder.py` | decoders of the cued vs the opposite location: L2 logistic regression with approximate leave-one-out (recordings and spiking network) |
 | `recordings.py` | the recordings: rates, decoded populations (all, top k, random k units), decoder z and states, error trials |
 | `behaviour.py` | Off states and errors: logistic mixed model (Laplace), NMDA time constant fitted to performance |
 | `ratemodel.py` | NMDA rate model and STP variant |
@@ -38,7 +38,7 @@ short-term-plasticity variant), and the spiking ring-attractor network.
 | 1 | `fig1.ipynb` | rate model, read-out (40 s) | the data's On/Off statistics |
 | 2 | `fig2.ipynb` | rate model read out at varying gain (3 min) | the data's On/Off statistics |
 | 3 | `fig3.ipynb` | single-dip test, mixed model, tau fit (2 min) | per-trial statistics; tau sweep (optional rerun) |
-| 4 | `fig4.ipynb` | network read-out, tuning, PCA, Procrustes (4 min) | network spike counts; the data's Procrustes and PCA plane |
+| 4 | `fig4.ipynb` | network read-out, tuning, PCA, Procrustes (20 min) | network spike counts; the data's Procrustes and PCA plane |
 | S1 | `figS1.ipynb` | read-out, calibration, synthetic validation (3 min) | the data's pre-cue z autocorrelation and one session's delay z |
 | S2 | `figS2.ipynb` | rate model, read-out of 7 populations (30 s); optional: data decoder on one session | the data's On/Off statistics |
 | S3, S4 | `figS3.ipynb`, `figS4.ipynb` | control without dips, STP model (1-3 min) | the data's On/Off statistics |
