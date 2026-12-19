@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 
 from nmdaint.behaviour import wilson
 from .fig3 import letter, weights_panel
-from .style import C_FIT, GREY, INK, limits, plain_log
+from .style import C_FIT, GREY, INK, limits
 
 TITLES = {'frac_off': 'Total Off time', 'longest_off': 'Longest Off period'}
 
@@ -23,7 +23,7 @@ def draw(fits, glmm, weights):
         a = box(x0, 2.05)
         a.bar(cen, n, width=width, color=GREY, alpha=0.6, lw=0)
         a.bar(cen, err, width=width, color=C_FIT, lw=0)
-        a.set_yscale('log'); a.set_ylim(top=6000); plain_log(a, 5)
+        a.set_ylim(0, 4000); a.set_yticks([0, 2000, 4000])
         a.set_xlim(0, xmax); a.set_xticks([0, xmax / 3, 2 * xmax / 3, xmax], [])
         a.set_title(TITLES[off], fontsize=8, pad=4)
         if j == 0:
