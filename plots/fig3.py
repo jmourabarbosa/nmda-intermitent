@@ -74,13 +74,13 @@ def draw(single_dip, glmm, weights, tau):
     bx.text(1 / 30, 0.08, rf"NMDA, $\tau_N$ = {float(t['tau']):.0f} ms", fontsize=6.5, color=C_FIT, transform=bx.transAxes)
     letter(bx, 'c')
     # d: bootstrap over sessions
-    lo95, hi95 = np.percentile(t['boot'], (2.5, 97.5))
+    lo95, med, hi95 = np.percentile(t['boot'], (2.5, 50, 97.5))
     dx.hist(t['boot'], bins=np.arange(XLIM_D[0], XLIM_D[1] + 1, BIN_D), color=C_FIT, alpha=0.8, lw=0)
     dx.set_xlim(*XLIM_D)
     for x in (lo95, hi95):
         dx.axvline(x, color=C_FIT, lw=0.6, ls=(0, (1, 1.5)))
-    dx.axvline(float(t['tau']), color=INK, lw=0.6, ls=(0, (3, 2)))
-    dx.set_xticks([lo95, float(t['tau']), hi95], [f"{lo95:.0f}", f"{float(t['tau']):.0f}", f"{hi95:.0f}"])
-    dx.set_xlabel(r'Best $\tau_N$ (ms)'); dx.set_title('Bootstrap samples', fontsize=8, pad=4)
+    dx.axvline(med, color=INK, lw=0.6, ls=(0, (3, 2)))
+    dx.set_xticks([lo95, med, hi95], [f"{x:.0f}" for x in (lo95, med, hi95)], rotation=45)   # rotated: 2 are close
+    dx.set_xlabel(r'Best $\tau_N$ (ms)', labelpad=2); dx.set_title('Bootstrap samples', fontsize=8, pad=4)
     letter(dx, 'd')
     return fig
