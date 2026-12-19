@@ -13,6 +13,7 @@ import numpy as np
 from scipy.special import expit
 
 LAM, N_SHUFF = 1000.0, 30    # L2 penalty and number of label shuffles, for the recordings and the network alike
+LAMS = 10.0 ** (np.arange(-9, 16) / 3)    # penalties compared in Fig. S5 (0.001 to 100,000, three per decade)
 C_INT = 1.0        # intercept feature
 MAX_NEWTON = 50
 GRAD_TOL = 1e-9

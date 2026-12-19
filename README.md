@@ -30,7 +30,7 @@ short-term-plasticity variant), and the spiking ring-attractor network.
 | `spiking.py` | LIF ring-attractor network (Brian 2) |
 | `spiking_readout.py` | reading the network out like the data; On/Off tuning of held-out cells |
 | `population.py` | split-half PCA plane (scikit-learn) and Procrustes shape similarity (netrep) of On, Off and pre-cue activity (data and network) |
-| `synthetic.py` | validation of the model read-out on synthetic Poisson neurons |
+| `synthetic.py` | validation of the model read-out on synthetic Poisson neurons, also across L2 penalties |
 
 ### Figures
 
@@ -43,6 +43,7 @@ short-term-plasticity variant), and the spiking ring-attractor network.
 | S1 | `figS1.ipynb` | read-out, calibration, synthetic validation (3 min) | the data's pre-cue z autocorrelation and one session's delay z |
 | S2 | `figS2.ipynb` | rate model, read-out of 7 populations (30 s); optional: data decoder on one session | the data's On/Off statistics |
 | S3, S4 | `figS3.ipynb`, `figS4.ipynb` | control without dips, STP model (1-3 min) | the data's On/Off statistics |
+| S5 | `figS5.ipynb` | synthetic sessions decoded at nine L2 penalties (12 min) | the decoder's accuracy at each penalty |
 
 ## Running
 
@@ -52,11 +53,12 @@ github.com/jmourabarbosa/panichello. By default they are read from `../panichell
 
 ```
 pip install -e .                    # Python 3.11-3.13; versions in requirements.txt (netrep is installed from GitHub)
-jupyter notebook figure_notebooks/  # the figures: about 15 min for all eight
+jupyter notebook figure_notebooks/  # the figures: about 30 min for all nine
 
 # only to recompute results/ (not needed for the notebooks):
 python scripts/recordings.py        # decoders of the recordings, ~1.5-4 h on 4 cores (needs the data)
 python scripts/off_synchrony.py     # Off states of two halves of the units, ~6 min (needs the data)
+python scripts/lambda_cv.py         # decoder accuracy at each L2 penalty, ~2 min on 4 cores (needs the data)
 python scripts/tau_sweep.py         # ~20 min, after recordings
 python scripts/spiking.py           # network simulations, ~1.5 h on 4 cores
 python scripts/fit.py               # refits of both models, ~2 h on 4 cores (the figures use the published fits)
