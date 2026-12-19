@@ -6,9 +6,11 @@ split into two halves stratified by cue (seed 0).
 
 project: cross-validated PCA of the 8 cue-condition means of delay activity (500-1,400 ms): axes from one trial
 half, projection of the other, and vice versa, the second half's axes aligned to the first's by an orthogonal
-Procrustes rotation on the condition means; then each cue's mean position over its trials' On, and Off, points.
+Procrustes rotation on the condition means (scipy.linalg.orthogonal_procrustes); then each cue's mean position over
+its trials' On, and Off, points.
 
-shape_similarity: Procrustes similarity (1 - disparity; translation, rotation and uniform scaling allowed) between
+shape_similarity: Procrustes similarity (cos^2 of the angular Procrustes distance of Williams et al. 2021, netrep's
+LinearMetric with alpha = 1; equal to 1 - disparity: translation, rotation and uniform scaling allowed) between
 the ring of cue means of one trial half and the per-cue centroids of the other half's trial vectors during On, Off
 and before the cue (mean activity over those time points), in all held-out units ('full') and in the 7 PCs of the
 cue means ('pcs'), averaged over the two halves; chance from 50 shuffles of the cue labels within each half.
@@ -19,7 +21,9 @@ one half is Off where the other half is Off too, against the same with the other
 trial with the same cue.
 """
 import numpy as np
-from scipy.spatial import procrustes as sp_procrustes
+from netrep.metrics import LinearMetric
+from scipy.linalg import orthogonal_procrustes
+from sklearn.decomposition import PCA
 
 PERIODS = ('on', 'off', 'pre')
 
@@ -55,10 +59,9 @@ def trial_halves(cue, rng):
     return half
 
 
-def _rotation(A, B):
-    """Orthogonal R minimising ||B R - A||."""
-    u, _, vt = np.linalg.svd(B.T @ A)
-    return u @ vt
+def cue_means(Zd, cue, trials):
+    """Mean delay activity of each cue over the given trials (8, units)."""
+    return np.stack([Zd[trials & (cue == c)].mean((0, 1)) for c in range(8)])
 
 
 def project(Zd, cue, half):
@@ -67,12 +70,11 @@ def project(Zd, cue, half):
     proj = np.zeros(Zd.shape[:2] + (2,))
     cms = []
     for h in (0, 1):
-        C = np.stack([Zd[(half != h) & (cue == c)].mean((0, 1)) for c in range(8)])
-        mu = C.mean(0)
-        W = np.linalg.svd(C - mu, full_matrices=False)[2][:2].T
-        cm, P = (C - mu) @ W, (Zd[half == h] - mu) @ W
+        C = cue_means(Zd, cue, half != h)
+        pca = PCA(2).fit(C)
+        cm, P = pca.transform(C), (Zd[half == h] - pca.mean_) @ pca.components_.T
         if h == 1:
-            R = _rotation(cms[0], cm)
+            R = orthogonal_procrustes(cm, cms[0])[0]
             cm, P = cm @ R, P @ R
         cms.append(cm)
         proj[half == h] = P
@@ -112,21 +114,21 @@ def shape_similarity(Zd, Zpre, cue, state, half, k=7, n_shuf=50):
     V = trial_vectors(Zd, Zpre, state)
     ref = {}
     for h in (0, 1):
-        C = np.stack([Zd[(half != h) & (cue == c)].mean((0, 1)) for c in range(8)])
-        mu = C.mean(0)
-        ref[h] = C - mu, mu, np.linalg.svd(C - mu, full_matrices=False)[2][:k].T
+        C = cue_means(Zd, cue, half != h)
+        ref[h] = C, PCA(k).fit(C)
+    metric = LinearMetric(alpha=1.0, center_columns=True, score_method='angular')
 
     def sim(P, cu, hf, space):
         v = []
         for h in (0, 1):
-            Cm, mu, W = ref[h]
+            C, pca = ref[h]
             m = hf == h
-            cen = np.array([P[m & (cu == c)].mean(0) - mu if (m & (cu == c)).any() else np.full(P.shape[1], np.nan)
+            cen = np.array([P[m & (cu == c)].mean(0) if (m & (cu == c)).any() else np.full(P.shape[1], np.nan)
                             for c in range(8)])
             ok = ~np.isnan(cen).any(1)
             if ok.sum() >= 4:
-                A, B = (Cm[ok], cen[ok]) if space == 'full' else (Cm[ok] @ W, cen[ok] @ W)
-                v.append(1 - sp_procrustes(A, B)[2])
+                A, B = (C[ok], cen[ok]) if space == 'full' else (pca.transform(C[ok]), pca.transform(cen[ok]))
+                v.append(np.cos(metric.fit(A, B).score(A, B)) ** 2)
         return np.mean(v) if v else np.nan
 
     res = {'full': {}, 'pcs': {}}

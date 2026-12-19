@@ -10,7 +10,7 @@ Per session, correct trials:
             (leave-one-trial-out), for the true labels and N_SHUFF label shuffles. Confidence = the
             probability given to the trial's true cue.
   z         the true confidence against the shuffles at each time point (decoder_z); the On threshold of each trial
-            comes from its shuffles (null_threshold); states are labelled 0-1,400 ms (onoff.label, Off below 0.8416).
+            comes from its shuffles (null_threshold); states are labelled 0-1,400 ms (onoff.label).
   unit sets all units; top k units (ranked by a one-way ANOVA of the delay rate across cues, computed on the other
             half of the trials, so that a trial never ranks its own units); random k units (N_RAND draws).
 Error trials are decoded with the decoders fitted on all correct trials of their cue pair (same shuffles), with
@@ -30,7 +30,6 @@ from .population import trial_halves
 
 KS = (5, 10, 20, 50, 100, 200)    # all drawn, as they fix the random-number sequence; the paper shows 5, 20, 50
 N_RAND = 10
-OFF_Z = 0.8416
 T_RANGE = (-400, 1400)
 LEN_BINS = np.arange(0, 620, 20)
 
@@ -160,7 +159,7 @@ class Session:
     def states(self, conf):
         """z (trials x times) and On/Off states (trials x labelled time points) of the confidences conf."""
         z = np.array([decoder_z(conf[:, i]) for i in range(conf.shape[1])])
-        st = np.array([onoff.label(z[i, self.sw][None], null_threshold(conf[:, i][:, self.sw]), off_z=OFF_Z)[0]
+        st = np.array([onoff.label(z[i, self.sw][None], null_threshold(conf[:, i][:, self.sw]))[0]
                        for i in range(conf.shape[1])], np.int8)
         return z, st
 

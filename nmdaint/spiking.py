@@ -13,18 +13,27 @@ Leaky integrate-and-fire neurons, N_E pyramidal cells and N_I interneurons on a 
     AMPA / GABA_A gating:     ds/dt = -s / tau + sum_k delta(t - t_k)
 
 E->E weights fall off with the difference in preferred angle, W = J_minus + (J_plus - J_minus) exp(-dtheta^2 / 2
-sigma^2), mean 1; E->I, I->E and I->I are uniform. The E->E sum uses the Fourier series of W (K_FOURIER harmonics).
+sigma^2), mean 1; E->I, I->E and I->I are uniform.
 Heterogeneity, fixed per network: firing thresholds (SD sd_vth, stratified along the ring), and each E cell i gets a
 fraction h_i of its E->E input through a broad kernel 1 + kappa_broad cos(dtheta) instead of W.
 
 Common input m(t): 1, except during dips (Poisson onsets, gamma lengths, from cue onset) when it drops to 1 - depth,
 with 10 ms ramps. The E cells receive m_eff = m + kick_A (m - m_bar), m_bar following m instantly into a dip and
 recovering with tau_kick, so the input overshoots after each dip. Interneurons get a constant nu_ext.
-Units: ms, mV, nS, pF, pA, Hz. Parameter sources: PARAMETERS.md.
+Simulated with Brian 2 (Stimberg et al. 2019), exponential Euler at dt (the Mg2+ block held over each step). The
+all-to-all sums are set at every step by a network operation (the E->E sum as a circular convolution by FFT, as in
+the Brian 2 implementation of this model in neurodynex3.working_memory_network); the trials of a batch are simulated
+side by side in one network.
+Units in P: ms, mV, nS, pF, pA, Hz. Parameter sources: PARAMETERS.md.
 """
+import brian2 as b2
 import numpy as np
-from numba import njit, prange
+from joblib import Parallel, delayed
+from brian2 import Hz, ms, mV, nS, pA, pF
 from scipy import stats
+
+b2.prefs.codegen.target = 'cython'
+b2.BrianLogger.log_level_error()
 
 P = dict(
     N_E=2048, N_I=512,                                                       # populations
@@ -39,7 +48,7 @@ P = dict(
     cue_amp=500.0, cue_sigma_deg=18.0, cue_dur=50.0,                         # cue current to E cells
     t_pre=500.0, t_delay=1500.0, dt=0.1,                                     # trial (cue onset at t_pre)
     dip_rate=7.0, dip_mean=150.0, dip_shape=8.7, dip_depth=0.5, ramp=10.0, kick_A=1.0, tau_kick=150.0,
-    K_FOURIER=24, net_seed=1)
+    net_seed=1)
 
 
 def params(**over):
@@ -54,7 +63,7 @@ def _stratified(rng, n, ppf, block=16):
 
 
 class Network:
-    """Fixed structure of one network: angles, thresholds, broad-input fractions, Fourier tables of W."""
+    """Fixed structure of one network: angles, thresholds, broad-input fractions and the E->E kernels (as their FFT)."""
 
     def __init__(self, p):
         self.p = p
@@ -64,15 +73,11 @@ class Network:
         self.vth = np.r_[p['Vth'] + p['sd_vth'] * _stratified(rng, NE, stats.norm.ppf),
                          p['Vth'] + p['sd_vth'] * _stratified(rng, NI, stats.norm.ppf)]
         self.h = p['h_max'] * _stratified(rng, NE, lambda q: stats.beta.ppf(q, p['h_a'], p['h_b']))
-        g = np.exp(-np.angle(np.exp(1j * self.theta_E)) ** 2 / (2 * np.deg2rad(p['sigma_deg']) ** 2))
+        d = np.angle(np.exp(1j * self.theta_E))                  # angular distance of cell k from cell 0
+        g = np.exp(-d ** 2 / (2 * np.deg2rad(p['sigma_deg']) ** 2))
         J_minus = (1 - p['J_plus'] * g.mean()) / (1 - g.mean())
-        W = J_minus + (p['J_plus'] - J_minus) * g                # weight at angular distance theta_E[k]
-        what = np.fft.rfft(W).real / NE
-        K = p['K_FOURIER']
-        # sum_j W(th_i - th_j) s_j = sum_k wk[k] (cos k th_i C_k + sin k th_i S_k), C_k = sum_j cos(k th_j) s_j, ...
-        self.wk = np.r_[what[0], 2 * what[1:K + 1]]
-        k = np.arange(K + 1)[:, None]
-        self.cos_tab, self.sin_tab = np.cos(k * self.theta_E[None]), np.sin(k * self.theta_E[None])
+        self.W_fft = np.fft.rfft(J_minus + (p['J_plus'] - J_minus) * g)
+        self.broad_fft = np.fft.rfft(1 + p['kappa_broad'] * np.cos(d))
 
     def cue_current(self, cue_deg):
         d = np.angle(np.exp(1j * (self.theta_E[None] - np.deg2rad(np.asarray(cue_deg, float))[:, None])))
@@ -98,117 +103,35 @@ def dips(n_tr, T, p, rng, t_free):
     return np.array([np.convolve(r, np.ones(w) / w, mode='same') for r in pad])[:, w:-w]
 
 
-@njit(cache=True)
-def _kick(m, A, a):
-    out = np.empty_like(m)
-    for k in range(m.shape[0]):
-        mb = m[k, 0]
-        for i in range(m.shape[1]):
-            mb = m[k, i] if m[k, i] < mb else m[k, i] + (mb - m[k, i]) * a
-            out[k, i] = m[k, i] + A * (m[k, i] - mb)
+def overshoot(m, A, a):
+    """m_eff = m + A (m - m_bar): m_bar follows m instantly downwards and relaxes to it upwards (factor a per step)."""
+    out, mb = np.empty_like(m), m[:, 0].copy()
+    for i in range(m.shape[1]):
+        mb = np.where(m[:, i] < mb, m[:, i], m[:, i] + (mb - m[:, i]) * a)
+        out[:, i] = m[:, i] + A * (m[:, i] - mb)
     return out
 
 
-@njit(parallel=True, cache=True)
-def _run(m_eff, cue, cue_on, cue_off, pf, vth, h, kb, wk, cos_tab, sin_tab, rec_idx, seeds, raster_on, s_from, s_to):
-    """Simulate trials in parallel. Returns spike counts of the recorded cells in 10 ms bins, the mean NMDA gating
-    and spike count of each E cell from step s_from to s_to, and (if raster_on) the E raster in 1 ms bins."""
-    (NE, NI, C_E, gL_E, EL, Vreset, ref_E, C_I, gL_I, ref_I, E_E, E_I, Mg, tau_AMPA, tau_x, alpha, tau_N, tau_GABA,
-     g_EE, g_EI, g_IE, g_II, nu_ext, g_ext_E, g_ext_I, dt) = pf
-    NE = int(NE); NI = int(NI)
-    n_tr, n = m_eff.shape
-    K1 = wk.shape[0]
-    b10 = int(round(10.0 / dt)); b1 = int(round(1.0 / dt))
-    counts = np.zeros((n_tr, n // b10, rec_idx.shape[0]), np.uint8)
-    s_end = np.zeros((n_tr, NE))
-    c_end = np.zeros((n_tr, NE), np.int32)
-    raster = np.zeros((n_tr if raster_on else 0, n // b1 if raster_on else 0, NE), np.uint8)
-    rec_map = -np.ones(NE + NI, np.int64)
-    for r in range(rec_idx.shape[0]):
-        rec_map[rec_idx[r]] = r
-    dA = np.exp(-dt / tau_AMPA); dX = np.exp(-dt / tau_x); dG = np.exp(-dt / tau_GABA)
-    nE_ref = int(round(ref_E / dt)); nI_ref = int(round(ref_I / dt))
-    lam_I = nu_ext * dt / 1000.0
-    for b in prange(n_tr):
-        np.random.seed(seeds[b])
-        N = NE + NI
-        V = EL + (vth - EL) * np.random.random(N)
-        ref = np.zeros(N, np.int64)
-        sA = np.zeros(N)
-        x = np.zeros(NE); s = np.zeros(NE)
-        sG = np.zeros(NI)
-        nxt = np.random.exponential(1.0, N)          # external Poisson spikes by time rescaling
-        Ck = np.zeros(K1); Sk = np.zeros(K1)
-        spk = np.zeros(N, np.uint8)
-        for i in range(n):
-            lam_E = nu_ext * m_eff[b, i] * dt / 1000.0
-            for k in range(K1):                       # Fourier projections of the NMDA gating
-                c = 0.0; sn = 0.0
-                for j in range(NE):
-                    c += cos_tab[k, j] * s[j]
-                    sn += sin_tab[k, j] * s[j]
-                Ck[k] = c * wk[k]; Sk[k] = sn * wk[k]
-            sum_s = Ck[0] / wk[0]
-            sum_g = 0.0
-            for j in range(NI):
-                sum_g += sG[j]
-            cue_now = cue_on <= i < cue_off
-            for j in range(N):
-                spk[j] = 0
-                lam = lam_E if j < NE else lam_I
-                nxt[j] -= lam
-                while nxt[j] <= 0:
-                    sA[j] += 1.0
-                    nxt[j] += np.random.exponential(1.0)
-                if ref[j] > 0:
-                    ref[j] -= 1
-                    continue
-                v = V[j]
-                Bm = 1.0 / (1.0 + Mg * np.exp(-0.062 * v) / 3.57)
-                if j < NE:
-                    rec = 0.0
-                    for k in range(K1):
-                        rec += Ck[k] * cos_tab[k, j] + Sk[k] * sin_tab[k, j]
-                    rec -= h[j] * (rec - Ck[0] - kb * (Ck[1] * cos_tab[1, j] + Sk[1] * sin_tab[1, j]) / wk[1])
-                    I = (gL_E * (v - EL) + g_ext_E * sA[j] * (v - E_E) + g_EE * rec * (v - E_E) * Bm
-                         + g_IE * sum_g * (v - E_I))
-                    if cue_now:
-                        I -= cue[b, j]
-                    v += -dt * I / C_E
-                else:
-                    I = (gL_I * (v - EL) + g_ext_I * sA[j] * (v - E_E) + g_EI * sum_s * (v - E_E) * Bm
-                         + g_II * sum_g * (v - E_I))
-                    v += -dt * I / C_I
-                if v >= vth[j]:
-                    v = Vreset
-                    spk[j] = 1
-                    ref[j] = nE_ref if j < NE else nI_ref
-                V[j] = v
-            for j in range(N):
-                sA[j] *= dA
-            ib = i // b10
-            for j in range(NE):
-                x[j] = x[j] * dX + spk[j]
-                s[j] += dt * (-s[j] / tau_N + alpha * x[j] * (1.0 - s[j]))
-                if raster_on and spk[j]:
-                    raster[b, i // b1, j] += 1
-            for j in range(NI):
-                sG[j] = sG[j] * dG + spk[NE + j]
-            for j in range(N):
-                if spk[j] and rec_map[j] >= 0:
-                    counts[b, ib, rec_map[j]] += 1
-            if s_from <= i < s_to:
-                for j in range(NE):
-                    s_end[b, j] += s[j]
-                    c_end[b, j] += spk[j]
-        for j in range(NE):
-            s_end[b, j] /= max(s_to - s_from, 1)
-    return counts, s_end, c_end, raster
-
-
-PF_KEYS = ('N_E', 'N_I', 'C_E', 'gL_E', 'EL', 'Vreset', 'ref_E', 'C_I', 'gL_I', 'ref_I', 'E_E', 'E_I', 'Mg',
-           'tau_AMPA', 'tau_x', 'alpha', 'tau_N', 'tau_GABA', 'g_EE', 'g_EI', 'g_IE', 'g_II', 'nu_ext', 'g_ext_E',
-           'g_ext_I', 'dt')
+EQS = '''
+dV/dt = (-gL * (V - EL) - g_ext * s_ext * (V - E_E) - g_N * s_N * block * (V - E_E) - g_G * s_G * (V - E_I)
+         + I_cue * int(t >= t_cue and t < t_cue + cue_dur)) / C : volt (unless refractory)
+ds_ext/dt = -s_ext / tau_AMPA : 1          # external AMPA gating
+block : 1                                  # Mg2+ block of the NMDA current, set at every step from V
+s_N : 1                                    # recurrent NMDA input, sum_j W_ij s_j
+s_G : 1                                    # recurrent GABA input, sum_j s_GABA_j
+vth : volt (constant)
+I_cue : amp (constant)
+trial : integer (constant)
+'''
+EQS_E = EQS + '''
+dx/dt = -x / tau_x : 1
+ds/dt = -s / tau_N + alpha * x * (1 - s) : 1
+ds_end/dt = last * s / (100 * ms) : 1      # mean NMDA gating over the last 100 ms of the delay
+last : 1 (shared)
+'''
+EQS_I = EQS + '''
+ds_GABA/dt = -s_GABA / tau_GABA : 1
+'''
 
 
 def simulate(net, cue_deg, seed=0, rec_idx=(), raster=False, dip_free=0.0, t_after=0.0):
@@ -218,20 +141,74 @@ def simulate(net, cue_deg, seed=0, rec_idx=(), raster=False, dip_free=0.0, t_aft
     t_after: ms simulated after the delay with the common input at 1 (it only lengthens the trials)."""
     p = net.p
     cue_deg = np.atleast_1d(np.asarray(cue_deg, float))
+    B, NE, NI, dt = len(cue_deg), p['N_E'], p['N_I'], p['dt']
     rng = np.random.default_rng(seed)
     T = p['t_pre'] + p['t_delay']
-    m = dips(len(cue_deg), T, p, rng, p['t_pre'] + dip_free)
-    m = np.c_[m, np.ones((len(cue_deg), int(round(t_after / p['dt']))))]
-    m_eff = _kick(m, p['kick_A'], np.exp(-p['dt'] / p['tau_kick']))
-    dt = p['dt']
-    seeds = rng.integers(0, 2 ** 31 - 1, len(cue_deg))
-    s_to = int(round(T / dt))
-    counts, s_end, c_end, ras = _run(m_eff, net.cue_current(cue_deg), int(round(p['t_pre'] / dt)),
-                                     int(round((p['t_pre'] + p['cue_dur']) / dt)), np.array([float(p[k]) for k in PF_KEYS]),
-                                     net.vth, net.h, float(p['kappa_broad']), net.wk, net.cos_tab, net.sin_tab,
-                                     np.asarray(rec_idx, np.int64), seeds, raster, s_to - int(round(100 / dt)), s_to)
-    b1 = int(round(1 / dt))
-    return dict(counts=counts, s_end=s_end, c_end=c_end, raster=ras if raster else None, m=m[:, b1 - 1::b1],
+    m = dips(B, T, p, rng, p['t_pre'] + dip_free)
+    m = np.c_[m, np.ones((B, int(round(t_after / dt))))]
+    m_eff = overshoot(m, p['kick_A'], np.exp(-dt / p['tau_kick']))
+    b2.seed(int(rng.integers(0, 2 ** 31 - 1)))
+
+    ns = dict(EL=p['EL'] * mV, E_E=p['E_E'] * mV, E_I=p['E_I'] * mV, Mg=p['Mg'], Vreset=p['Vreset'] * mV,
+              tau_AMPA=p['tau_AMPA'] * ms, tau_x=p['tau_x'] * ms, tau_N=p['tau_N'] * ms, tau_GABA=p['tau_GABA'] * ms,
+              alpha=p['alpha'] / ms, nu_ext=p['nu_ext'] * Hz, t_cue=p['t_pre'] * ms, cue_dur=p['cue_dur'] * ms,
+              m_eff=b2.TimedArray(m_eff.T, dt * ms))
+    clock = b2.Clock(dt * ms)
+    kw = dict(threshold='V >= vth', method='exponential_euler', clock=clock)
+    E = b2.NeuronGroup(B * NE, EQS_E, reset='V = Vreset; x += 1', refractory=p['ref_E'] * ms, **kw,
+                       namespace=dict(ns, C=p['C_E'] * pF, gL=p['gL_E'] * nS, g_ext=p['g_ext_E'] * nS,
+                                      g_N=p['g_EE'] * nS, g_G=p['g_IE'] * nS))
+    I = b2.NeuronGroup(B * NI, EQS_I, reset='V = Vreset; s_GABA += 1', refractory=p['ref_I'] * ms, **kw,
+                       namespace=dict(ns, C=p['C_I'] * pF, gL=p['gL_I'] * nS, g_ext=p['g_ext_I'] * nS,
+                                      g_N=p['g_EI'] * nS, g_G=p['g_II'] * nS))
+    E.trial, I.trial = np.repeat(np.arange(B), NE), np.repeat(np.arange(B), NI)
+    E.vth, I.vth = np.tile(net.vth[:NE], B) * mV, np.tile(net.vth[NE:], B) * mV
+    E.I_cue = net.cue_current(cue_deg).ravel() * pA
+    for G in (E, I):
+        G.V = 'EL + (vth - EL) * rand()'
+    # external Poisson input, its rate following the common input on the E cells
+    ext = [E.run_regularly('s_ext += poisson(nu_ext * m_eff(t, trial) * dt)', when='start'),
+           I.run_regularly('s_ext += poisson(nu_ext * dt)', when='start')]
+    mg = [G.run_regularly('block = 1 / (1 + Mg * exp(-0.062 * V / mV) / 3.57)', when='start') for G in (E, I)]
+    s, s_GABA = E.variables['s'].get_value(), I.variables['s_GABA'].get_value()
+    h = net.h[None]
+
+    @b2.network_operation(clock=clock, when='start')
+    def recurrent():
+        F = np.fft.rfft(s.reshape(B, NE), axis=1)
+        E.variables['s_N'].set_value(((1 - h) * np.fft.irfft(F * net.W_fft, NE, axis=1)
+                                      + h * np.fft.irfft(F * net.broad_fft, NE, axis=1)).ravel())
+        I.variables['s_N'].set_value(np.repeat(F[:, 0].real, NI))
+        g = s_GABA.reshape(B, NI).sum(1)
+        E.variables['s_G'].set_value(np.repeat(g, NE))
+        I.variables['s_G'].set_value(np.repeat(g, NI))
+
+    mons = b2.SpikeMonitor(E), b2.SpikeMonitor(I)
+    network = b2.Network(E, I, *ext, *mg, recurrent, *mons)
+    network.run((T - 100) * ms)
+    E.last = 1
+    network.run(100 * ms)
+    E.last = 0
+    network.run(t_after * ms)
+
+    n = m.shape[1]
+    b10, b1 = int(round(10 / dt)), int(round(1 / dt))
+    rec_idx = np.asarray(rec_idx, np.int64)
+    counts = np.zeros((B, n // b10, len(rec_idx)), np.uint8)
+    rec_map = -np.ones(NE + NI, np.int64)
+    rec_map[rec_idx] = np.arange(len(rec_idx))
+    for mon, N, first in ((mons[0], NE, 0), (mons[1], NI, NE)):
+        step, tr, cell = np.round(mon.t_[:] / (dt * 1e-3)).astype(np.int64), mon.i[:] // N, mon.i[:] % N
+        r = rec_map[first + cell]
+        np.add.at(counts, (tr[r >= 0], step[r >= 0] // b10, r[r >= 0]), 1)
+        if first == 0:
+            end = (step >= int(round((T - 100) / dt))) & (step < int(round(T / dt)))
+            c_end = np.bincount(tr[end] * NE + cell[end], minlength=B * NE).reshape(B, NE).astype(np.int32)
+            ras = None
+            if raster:
+                ras = np.zeros((B, n // b1, NE), np.uint8)
+                np.add.at(ras, (tr, step // b1, cell), 1)
+    return dict(counts=counts, s_end=np.array(E.s_end[:]).reshape(B, NE), c_end=c_end, raster=ras, m=m[:, b1 - 1::b1],
                 m_eff=m_eff[:, b1 - 1::b1], cue_deg=cue_deg, t10=np.arange(counts.shape[1]) * 10.0 - p['t_pre'],
                 t1=np.arange(m.shape[1] // b1) * 1.0 - p['t_pre'])
 
@@ -259,16 +236,22 @@ def memory(sim, net, min_rate=15.0, min_s=0.2):
 N_REC, N_TRIALS, BATCH = 330, 480, 64      # recorded cells (E and I in proportion), trials per session (60 per cue)
 
 
-def session(net, seed, sim_seed, n_trials=N_TRIALS, **kw):
+def batch(net, cue, seed, rec, **kw):
+    """One batch of trials: the recorded cells' 10 ms counts, memory held and the time of each count bin."""
+    sim = simulate(net, 45.0 * cue, seed=seed, rec_idx=rec, **kw)
+    return sim['counts'], memory(sim, net), sim['t10']
+
+
+def session(net, seed, sim_seed, n_trials=N_TRIALS, n_jobs=4, **kw):
     """A simulated session: recorded cells drawn at random over the ring and cues in random order (seed), trials
-    simulated in batches of BATCH, batch b seeded with sim_seed * 1000 + b. Returns the recorded cells' 10 ms counts,
-    cue index, memory held, the time of each count bin and the recorded cells."""
+    simulated in batches of BATCH (n_jobs at a time), batch b seeded with sim_seed * 1000 + b. Returns the recorded
+    cells' 10 ms counts, cue index, memory held, the time of each count bin and the recorded cells."""
     rng = np.random.default_rng(seed)
     NE, NI = net.p['N_E'], net.p['N_I']
     n_i = int(round(N_REC * NI / (NE + NI)))
     rec = np.sort(np.r_[rng.choice(NE, N_REC - n_i, replace=False), NE + rng.choice(NI, n_i, replace=False)])
     cue = rng.permutation(np.repeat(np.arange(8), n_trials // 8))
-    parts = [simulate(net, 45.0 * cue[i:i + BATCH], seed=sim_seed * 1000 + i // BATCH, rec_idx=rec, **kw)
-             for i in range(0, n_trials, BATCH)]
-    return dict(counts=np.concatenate([p['counts'] for p in parts]), cue=cue, rec=rec, t10=parts[0]['t10'],
-                held=np.concatenate([memory(p, net) for p in parts]))
+    parts = Parallel(n_jobs)(delayed(batch)(net, cue[i:i + BATCH], sim_seed * 1000 + i // BATCH, rec, **kw)
+                             for i in range(0, n_trials, BATCH))
+    return dict(counts=np.concatenate([p[0] for p in parts]), cue=cue, rec=rec, t10=parts[0][2],
+                held=np.concatenate([p[1] for p in parts]))

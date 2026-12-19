@@ -4,22 +4,15 @@ Sources of the original code: `jmourabarbosa/gamma_bursts-` (branches `paper-mod
 `claude/gallant-volta-bkjojq`, `claude/intermittent-rate-coding-paper-ced984`, `session-archive`) and
 `jmourabarbosa/panichello` (`analysis-replication`).
 
-## A. Inconsistencies kept in the code (so that the published numbers are unchanged)
+## A. Statements of the paper that this repository cannot reproduce
 
-A1. **Off threshold.** The recordings use z < 0.8416 (P > 0.20 exactly); the rate model and the spiking network use
-   z < 0.84 (`recordings.OFF_Z`, `onoff.OFF_Z`).
-A2. **State-length histograms.** The data's table puts states of exactly 600 ms in the 580-600 ms bin, the model in
-   the >= 600 ms bin (enters the fit loss).
-
-## B. Statements of the paper that this repository cannot reproduce
-
-B1. **The pre-cue z SD of 1.06 per decoded population** (Methods, read-out) is not stored by `scripts/recordings.py`
+A1. **The pre-cue z SD of 1.06 per decoded population** (Methods, read-out) is not stored by `scripts/recordings.py`
    (only the autocorrelation is). Recomputed at lambda = 10,000: 1.060-1.064 for the seven populations; not
    recomputed at lambda = 1,000.
-B2. **"With depression, On states were too short (112 vs 172 ms in the data)"** (Methods, STP model): 172 ms is the
+A2. **"With depression, On states were too short (112 vs 172 ms in the data)"** (Methods, STP model): 172 ms is the
    data's mean On length; 112 ms comes from the STP model with depression, which is not in this repository.
 
-## C. Checks of the refactored code against the original outputs
+## B. Checks of the refactored code against the original outputs
 
 | step | compared with | result |
 |---|---|---|
@@ -28,11 +21,22 @@ B2. **"With depression, On states were too short (112 vs 172 ms in the data)"** 
 | rate model, NMDA and STP | `paper_model/model.py`, `model_ours_stp.py` | bit-identical traces |
 | single-dip test, both models | `single_dip_readout_trials.npz` | identical |
 | Procrustes and PCA plane, recordings | `procrustes_paper_handoff/`, `paper/scripts/data/pca/` | identical (PCA plane 4e-8: float64 instead of float32) |
-| spiking network, 12 sessions | `spiking/results/pca_onoff/counts_s*.npz`, `sessions_dips.json` | identical spikes and statistics |
+| spiking network, 12 sessions (the original numba code) | `spiking/results/pca_onoff/counts_s*.npz`, `sessions_dips.json` | identical spikes and statistics |
 | On/Off tuning, Procrustes and PCA plane, network | `tuning_on_off.npz`, `figures/spiking/*.csv` | identical |
 | synthetic validation, 24 sessions | `readout_suppl_handoff/data/synthetic_sessions.csv` | identical |
 
-The checks above used the original decoder penalty, lambda = 10,000. Analyses that differ from the original on purpose:
+The checks above used the original decoder penalty, lambda = 10,000, and the original custom code. Four parts were
+then moved to published libraries, each checked against the code it replaced (the decoder was kept and tested):
+
+| part | library | result |
+|---|---|---|
+| mixed model of errors | GPBoost | weights within 0.001, likelihood-ratio p values equal to two significant figures (GPBoost reaches a slightly higher likelihood); session weights differ by up to 0.06 where a slope variance is near zero |
+| shape similarity, PCA plane | netrep, scikit-learn, scipy | similarities identical to 1e-7 in all 25 sessions; the axes of the PCA plane may flip sign |
+| spiking network | Brian 2, exponential Euler | other random numbers, so other spikes; baseline rates 0.59 Hz (E) and 4.39 Hz (I) against 0.56 and 4.37, memory held in 94% of long trials in both, Fig. 4 statistics within the variation between sessions |
+| fit of the rate model | PyBADS, noisy objective | new parameters; loss on 10 new simulation seeds 9.3 +- 0.6 (NMDA) and 10.2 +- 0.5 (STP), against 9.1 +- 0.6 and 10.1 +- 0.5 for the CMA-ES fits |
+| decoder | kept (batched Newton, approximate leave-one-out) | `tests/test_decoder.py`: same weights as scikit-learn's `LogisticRegression`, leave-one-out logits within 1e-4 of exact refits |
+
+Analyses that differ from the original on purpose:
 the decoder penalty is lambda = 1,000, the spiking network is decoded with the recordings' decoder instead of its
 quadratic approximation (which is no longer close to the full fit at this penalty), the share rho of the read-out noise is measured for each decoded
 population (the original used the 20-unit values for the 5- and 50-unit populations), the mixed model of errors
@@ -42,11 +46,11 @@ model does not load the memory with slower traces) and its bootstrap resamples s
 (10,000 resamples), Fig. 2 plots the
 statistics against decoding strength, and the errors of Fig. 3b-d are wrong-target responses only (829 of the 2,278
 unrewarded trials; the files with the stop condition of each trial show that 1,261 were fixation breaks, 175 target
-breaks and 13 stopped by the experimenter). With these errors tau_N is 146 ms (133-175), and ending
+breaks and 13 stopped by the experimenter). With these errors tau_N is 148 ms (134-188), and ending
 Off predicts errors only weakly once total Off time is in the model (beta 0.11 instead of 0.24 without it).
 
-## D. Stated in the Methods instead of fixed
+## C. Stated in the Methods instead of fixed
 
 The gain calibration leaves the model's decoding strength 1-5% below the
 data's (`readout.gain_curve`: running maximum over 10 gains), and the fit loss varies between simulation seeds
-(NMDA 9.1 +- 0.5, STP 9.8 +- 0.5 on all neurons; 70 +- 1 and 77 +- 1 summed over the populations; 10 seeds).
+(NMDA 9.0 +- 0.4, STP 9.9 +- 0.3 on all neurons; 69 +- 2 and 83 +- 2 summed over the populations; 10 seeds).

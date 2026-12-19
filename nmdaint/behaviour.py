@@ -7,9 +7,11 @@ otherwise (fixation or target breaks, stopped by the experimenter) are left out 
 glmm: a logistic mixed model of errors on these four statistics together, all selected trials,
     error ~ z(frac_off) + z(n_off) + z(end_off) + z(prev_error) + cue + monkey + (1 + z(each statistic) || session),
 with the statistics z-scored within each session (so only within-session variation is used), cue location and
-monkey as fixed effects and uncorrelated random intercepts and slopes per session, fitted with the Laplace
-approximation (as lme4::glmer, nAGQ = 1). The weight beta of a statistic is its effect on the log-odds of an error
-per within-session SD, the others held fixed. Tests: likelihood ratio (dropping the weight, keeping its random slope) and Wald. Session weights: weight + the session's random slope (conditional mode).
+monkey as fixed effects and uncorrelated random intercepts and slopes per session, fitted by maximum likelihood
+with the Laplace approximation (GPBoost; Sigrist 2023), as lme4::glmer does. The weight beta of a statistic is its
+effect on the log-odds of an error per within-session SD, the others held fixed. Tests: likelihood ratio (dropping
+the weight, keeping its random slope) and Wald. Session weights: weight + the session's random slope (conditional
+mode).
 
 fit_tau: the NMDA time constant fitted to the pooled performance against the fraction of the delay Off. Model:
 P(memory held | Off fraction) from simulations with each tau_N (memory.tau_sweep), in 10 bins of the Off
@@ -17,82 +19,23 @@ fraction, interpolated in log tau; P(correct) = p0 x [P(held) + G x (1 - P(held)
 among the 8 cues (G = 1/8). Maximum likelihood over tau_N and p0; bootstrap over sessions, resampled within each
 monkey.
 """
+import gpboost as gpb
 import numpy as np
 import pandas as pd
-from scipy.optimize import minimize
-from scipy.special import expit
 from scipy.stats import chi2, norm
 
 STATS = ('frac_off', 'n_off', 'end_off', 'prev_error')
+GPB = dict(delta_rel_conv=1e-12, trace=False)     # optimiser tolerance: tight, for the likelihood-ratio tests
 
 
 # ------------------------------------------------------------------------------------------------ mixed model
-def _session_ll(Xb, Z, y, sd, b):
-    """Laplace log-likelihood of one session's trials and the mode of its random effects b (started from b)."""
-    q, prec = Z.shape[1], 1.0 / sd ** 2
-    b = b.copy()
-    for _ in range(50):
-        p = expit(Xb + Z @ b)
-        step = np.linalg.solve((Z * (p * (1 - p))[:, None]).T @ Z + np.diag(prec), Z.T @ (y - p) - prec * b)
-        b += step
-        if np.abs(step).max() < 1e-10:
-            break
-    eta = Xb + Z @ b
-    p = expit(eta)
-    H = (Z * (p * (1 - p))[:, None]).T @ Z + np.diag(prec)
-    ll_y = np.sum(y * eta - np.logaddexp(0, eta))
-    ll_b = -0.5 * np.sum(b ** 2 * prec) - np.sum(np.log(sd)) - 0.5 * q * np.log(2 * np.pi)
-    return ll_y + ll_b + 0.5 * q * np.log(2 * np.pi) - 0.5 * np.linalg.slogdet(H)[1], b, H
-
-
-class GLMM:
-    """Logistic GLMM, y ~ Bernoulli(sigmoid(X beta + Z b_session)), b ~ N(0, diag(sd^2)); maximum Laplace
-    likelihood over (beta, log sd) by L-BFGS; standard errors of beta from a numerical Hessian."""
-
-    def __init__(self, X, Z, y, groups):
-        self.X, self.Z, self.y = np.asarray(X, float), np.asarray(Z, float), np.asarray(y, float)
-        self.idx = [np.flatnonzero(groups == g) for g in np.unique(groups)]
-        self.p, self.q = self.X.shape[1], self.Z.shape[1]
-        self._b = [np.zeros(self.q) for _ in self.idx]
-
-    def loglik(self, theta):
-        Xb, sd = self.X @ theta[:self.p], np.exp(theta[self.p:])
-        tot = 0.0
-        for k, ix in enumerate(self.idx):
-            ll, self._b[k], _ = _session_ll(Xb[ix], self.Z[ix], self.y[ix], sd, self._b[k])
-            tot += ll
-        return tot
-
-    def fit(self, start=None):
-        """start: initial (beta, log sd); default ordinary logistic regression and random-effect SDs of 0.3."""
-        if start is None:
-            beta = np.zeros(self.p)
-            for _ in range(30):
-                pr = expit(self.X @ beta)
-                beta += np.linalg.solve((self.X * (pr * (1 - pr))[:, None]).T @ self.X + 1e-8 * np.eye(self.p),
-                                        self.X.T @ (self.y - pr))
-            start = np.r_[beta, np.log(0.3) * np.ones(self.q)]
-        f = lambda th: -self.loglik(th)
-        r = minimize(f, start, method='L-BFGS-B',
-                     bounds=[(None, None)] * self.p + [(np.log(1e-4), np.log(10))] * self.q,
-                     options=dict(maxiter=500, ftol=1e-12, gtol=1e-6))
-        self.theta, self.llf, self.converged = r.x, -r.fun, r.success
-        h, th, E = 1e-4, self.theta.copy(), np.eye(len(self.theta)) * 1e-4
-        H = np.zeros((self.p, self.p))
-        for i in range(self.p):
-            for j in range(i, self.p):
-                H[i, j] = H[j, i] = (f(th + E[i] + E[j]) - f(th + E[i] - E[j]) - f(th - E[i] + E[j])
-                                     + f(th - E[i] - E[j])) / (4 * h * h)
-        self.beta, self.se = self.theta[:self.p], np.sqrt(np.diag(np.linalg.inv(H)))
-        self.re_sd = np.exp(self.theta[self.p:])
-        return self
-
-    def session_effects(self):
-        """Conditional modes of the random effects (n_sessions, q) and their conditional SDs."""
-        Xb = self.X @ self.beta
-        out = [_session_ll(Xb[ix], self.Z[ix], self.y[ix], self.re_sd, np.zeros(self.q)) for ix in self.idx]
-        return (np.array([b for _, b, _ in out]),
-                np.array([np.sqrt(np.diag(np.linalg.inv(H))) for _, _, H in out]))
+def mixed_logit(X, Z, y, groups):
+    """Logistic mixed model y ~ Bernoulli(sigmoid(X beta + b0 + Z b)) with a random intercept b0 and uncorrelated
+    random slopes b per group, fitted with GPBoost (maximum Laplace likelihood)."""
+    m = gpb.GPModel(group_data=groups, group_rand_coef_data=Z, ind_effect_group_rand_coef=[1] * Z.shape[1],
+                    likelihood='bernoulli_logit', num_parallel_threads=1)    # one thread: reproducible optimiser path
+    m.fit(y=y, X=X, params=GPB)
+    return m
 
 
 def zscore_within(d, cols):
@@ -121,21 +64,24 @@ def glmm(trials, stats=STATS):
     d = zscore_within(d, stats)
     covariates = np.column_stack([(d[col] == v).values.astype(float) for col in ('monkey', 'cue')
                                   for v in sorted(d[col].unique())[1:]])    # monkey and cue location
-    Z = np.column_stack([np.ones(len(d))] + [d['z_' + s].values for s in stats])   # intercept and the statistics
-    y, groups = d.error.values, d.session.values
-    m = GLMM(np.column_stack([Z, covariates]), Z, y, groups).fit()
-    effects, sd = m.session_effects()
+    Z = np.column_stack([d['z_' + s].values for s in stats])
+    X = np.column_stack([np.ones(len(d)), Z, covariates])                   # intercept, the statistics, covariates
+    y = d.error.values
+    groups, sessions = pd.factorize(d.session, sort=True)
+    m = mixed_logit(X, Z, y, groups)
+    (beta, se), llf = m.get_coef(std_err=True).values, -m.get_current_neg_log_likelihood()
+    re_sd = np.sqrt(m.get_cov_pars().values.ravel())                        # intercept, then the slopes
+    re = m.predict_training_data_random_effects(predict_var=True).groupby(groups).first().values
+    effects, sd = re[:, :1 + len(stats)], np.sqrt(re[:, 1 + len(stats):])   # conditional modes and SDs per session
     fixed, weights = [], []
     for k, s in enumerate(stats, start=1):
-        others = [i for i in range(Z.shape[1]) if i != k]
-        m0 = GLMM(np.column_stack([Z[:, others], covariates]), Z, y, groups).fit(start=np.delete(m.theta, k))
-        # (without this weight, same random slopes; started from the full fit)
-        b, se, lr = m.beta[k], m.se[k], 2 * (m.llf - m0.llf)
-        fixed.append(dict(predictor=s, n_trials=len(d), n_error=int(y.sum()), beta=b, se=se, ci_lo=b - 1.96 * se,
-                          ci_hi=b + 1.96 * se, p_wald=2 * norm.sf(abs(b / se)), lr_stat=lr, p_lrt=chi2.sf(max(lr, 0), 1),
-                          re_sd_slope=m.re_sd[k], converged=m.converged and m0.converged))
+        m0 = mixed_logit(np.delete(X, k, 1), Z, y, groups)                  # without this weight, same random slopes
+        b, lr = beta[k], 2 * (llf + m0.get_current_neg_log_likelihood())
+        fixed.append(dict(predictor=s, n_trials=len(d), n_error=int(y.sum()), beta=b, se=se[k], ci_lo=b - 1.96 * se[k],
+                          ci_hi=b + 1.96 * se[k], p_wald=2 * norm.sf(abs(b / se[k])), lr_stat=lr,
+                          p_lrt=chi2.sf(max(lr, 0), 1), re_sd_slope=re_sd[k]))
         weights += [dict(predictor=s, session=ses, beta=b + effects[j, k], ci_lo=b + effects[j, k] - 1.96 * sd[j, k],
-                         ci_hi=b + effects[j, k] + 1.96 * sd[j, k]) for j, ses in enumerate(np.unique(groups))]
+                         ci_hi=b + effects[j, k] + 1.96 * sd[j, k]) for j, ses in enumerate(sessions)]
     return pd.DataFrame(fixed), pd.DataFrame(weights)
 
 

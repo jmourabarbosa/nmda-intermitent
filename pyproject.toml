@@ -7,7 +7,8 @@ name = "nmdaint"
 version = "1.0"
 description = "Intermittent rate coding without short-term plasticity: analysis, models and figures"
 requires-python = ">=3.11"
-dependencies = ["numpy", "scipy", "numba", "pandas", "matplotlib", "scikit-learn", "joblib", "cma", "jupyter"]
+dependencies = ["numpy", "scipy", "numba", "pandas", "matplotlib", "scikit-learn", "joblib", "pybads", "gpboost", "brian2",
+                "netrep @ git+https://github.com/ahwillia/netrep", "jupyter"]
 
 [tool.setuptools]
 packages = ["nmdaint", "plots"]

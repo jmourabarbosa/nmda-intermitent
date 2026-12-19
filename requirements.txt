@@ -6,5 +6,8 @@ pandas==3.0.5
 matplotlib==3.11.2
 scikit-learn==1.9.1
 joblib
-cma==4.5.0
+pybads==1.5.1
+gpboost==1.8.0
+brian2==2.11.0
+netrep @ git+https://github.com/ahwillia/netrep
 jupyter

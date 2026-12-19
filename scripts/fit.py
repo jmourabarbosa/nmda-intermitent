@@ -1,8 +1,6 @@
-"""CMA-ES fit of the rate model to the all-units read-out (nmdaint/fit.py), 3 seeds per model; ~2 h per run.
-The figures use the published parameters (ratemodel.FIT), from the original fits (archive best losses 8.99 NMDA,
-9.23 STP, with an earlier version of the loss or data table). The original NMDA fit also let tau_N vary (50-150 ms);
-it settled at 150 ms, the value now fixed. STP refits: seed 0 reaches 8.96 with slightly different parameters; seeds
-1 and 2 return the archived parameters.
+"""Fit of the rate model to the all-units read-out by BADS (nmdaint/fit.py), 3 starting points per model, about
+1 h per run (about 2 h on 4 cores for both models). The fit with the lowest loss gives the published parameters (ratemodel.FIT): NMDA seed 0, loss
+9.78 +- 0.44; STP seed 2, 9.75 +- 0.20 (mean +- s.e.m. of 10 evaluations).
 
 usage: python scripts/fit.py [nmda|stp]       (writes cache/fits/<model>_seed<s>/best.json)
 """

@@ -52,7 +52,7 @@ def session(k, seed):
         p = expit(decoder.ridge_logistic_loo(Z.transpose(1, 0, 2), Y, decoder.LAM)[0])
         conf = np.where(y[None, None] == 1, p, 1 - p).transpose(0, 2, 1)
         z = np.array([recordings.decoder_z(conf[:, i]) for i in range(len(y))])
-        st = np.array([onoff.label(z[i, sw][None], recordings.null_threshold(conf[:, i][:, sw]), off_z=recordings.OFF_Z)[0]
+        st = np.array([onoff.label(z[i, sw][None], recordings.null_threshold(conf[:, i][:, sw]))[0]
                        for i in range(len(y))])
         return z, st
 

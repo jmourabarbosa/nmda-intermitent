@@ -1,5 +1,5 @@
-"""Simulations of the spiking network (Fig. 4), stored so that the read-out can be redone in the notebook;
-about 2 h on 4 cores.
+"""Simulations of the spiking network (Fig. 4, Brian 2), stored so that the read-out can be redone in the notebook;
+about 1.5 h on 4 cores.
 
 results/spiking/sessions/session_<s>.npz   12 sessions of 480 trials (60 per cue; 1.5 s delay with dips from cue
                                            onset): 10 ms spike counts of 330 recorded cells, cue, memory held

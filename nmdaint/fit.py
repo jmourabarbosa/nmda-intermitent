@@ -1,17 +1,18 @@
-"""CMA-ES fit of the rate model's dynamics (ratemodel.FIT) to the On/Off statistics of the all-units read-out.
+"""Fit of the rate model's dynamics (ratemodel.FIT) to the On/Off statistics of the all-units read-out.
 
-Loss (readout.loss on 792 simulated trials) + 2e4 x max(0, 0.98 - memory correct)^2, plus 10 x the squared
-distance outside the bounds. Six parameters, scaled to [0, 1] within BOUNDS: the recurrent strength w_s, the noise
-sigma, and the rate, mean length, gamma shape and depth of the dips. The slow time constant is fixed (ratemodel.FIXED:
-NMDA tau_N = 150 ms, facilitation tau_f = 1.5 s). The STP model is fitted with 1 s before the cue and a penalty
+Loss (readout.loss on 792 simulated trials) + 2e4 x max(0, 0.98 - memory correct)^2, minimised by Bayesian adaptive
+direct search (BADS; Acerbi & Ma 2017; PyBADS, Singh & Acerbi 2024). Every evaluation simulates with a new seed and
+BADS treats the loss as noisy. Six parameters within BOUNDS: the recurrent strength w_s, the noise sigma, and the
+rate, mean length, gamma shape and depth of the dips. The slow time constant is fixed (ratemodel.FIXED: NMDA
+tau_N = 150 ms, facilitation tau_f = 1.5 s). The STP model is fitted with 1 s before the cue and a penalty
 2e4 x max(0, P(spontaneous activity before the cue) - 0.02)^2, which excludes parameters where facilitation at
 rest ignites the pools without a cue.
 """
 import json
 import os
 
-import cma
 import numpy as np
+from pybads import BADS
 
 from . import ratemodel, readout
 
@@ -37,24 +38,21 @@ def objective(model, theta, ses, hist, seed):
 
 
 def fit(model, ses, hist, out_dir, seed=0, maxfev=1000):
-    """Runs CMA-ES; the best parameters so far are kept in out_dir/best.json."""
+    """Runs BADS from a random start (seed) and writes the result to out_dir/best.json: the parameters, and the mean
+    (loss) and its standard error (loss_se) of 10 evaluations of the loss at these parameters."""
     os.makedirs(out_dir, exist_ok=True)
+    names = list(BOUNDS[model])
     lo, hi = np.array(list(BOUNDS[model].values())).T
-    theta = lambda u: dict(zip(BOUNDS[model], lo + (hi - lo) * np.clip(u, 0, 1)))
-    best = [np.inf]
+    n = [0]
 
-    def f(u):
-        L = objective(model, theta(u), ses, hist, seed)
-        L += 10 * np.sum(np.clip(u - 1, 0, None) ** 2 + np.clip(-u, 0, None) ** 2)
-        if L < best[0]:
-            best[0] = L
-            json.dump(dict(theta=theta(u), loss=L), open(os.path.join(out_dir, 'best.json'), 'w'), indent=1)
-        return L
+    def f(x):
+        n[0] += 1
+        return objective(model, dict(zip(names, map(float, x))), ses, hist, 10000 * (seed + 1) + n[0])
 
-    u0 = np.random.default_rng(seed).uniform(0.25, 0.75, len(lo))
-    es = cma.CMAEvolutionStrategy(u0, 0.25, dict(seed=seed + 1, maxfevals=maxfev, verbose=-9, popsize=12))
-    while not es.stop():
-        U = es.ask()
-        es.tell(U, [f(u) for u in U])
-        print(f'{model} seed {seed}: {es.countevals:5d} evaluations, best loss {best[0]:.3f}', flush=True)
-    return json.load(open(os.path.join(out_dir, 'best.json')))
+    x0 = lo + (hi - lo) * np.random.default_rng(seed).uniform(0.25, 0.75, len(lo))
+    r = BADS(f, x0, lo, hi, lo + 0.1 * (hi - lo), hi - 0.1 * (hi - lo),
+             options=dict(max_fun_evals=maxfev, random_seed=seed + 1, uncertainty_handling=True, show_tips=False)).optimize()
+    out = dict(theta=dict(zip(names, map(float, r['x']))), loss=float(r['fval']), loss_se=float(r['fsd']),
+               evaluations=int(r['func_count']))
+    json.dump(out, open(os.path.join(out_dir, 'best.json'), 'w'), indent=1)
+    return out

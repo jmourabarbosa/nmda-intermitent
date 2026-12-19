@@ -4,7 +4,7 @@ Recorded cells: spike counts in 100 ms windows every 10 ms. For each cue and its
 time point, decoder.ridge_logistic_loo (on counts) gives leave-one-out confidences of the true cue, with
 the true labels and 30 label shuffles; the true confidence is z-scored against the mean and SD of the shuffles over
 trials and shuffles of the pair at each time point (the recordings use each trial's own shuffles). On
-threshold: 95th percentile of the cluster masses of the shuffles' z (onoff.null_threshold); Off below 0.84.
+threshold: 95th percentile of the cluster masses of the shuffles' z (onoff.null_threshold); Off below 0.8416.
 Correct trials only (memory held).
 """
 import numpy as np

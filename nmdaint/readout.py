@@ -49,7 +49,7 @@ def __getattr__(name):
 
 def load_data():
     """Recordings, per decoded population: {set: {column: values over sessions}} (random draws averaged within each
-    session) and the pooled state-length counts {(set, 'on'/'off'): 20 ms bins from 0 to 600 ms, then >= 600 ms}."""
+    session) and the pooled state-length counts {(set, 'on'/'off'): 20 ms bins from 0 to 600 ms, then > 600 ms}."""
     rows = pd.read_csv(paths.results('recordings', 'readout_per_session.csv'))
     hrows = pd.read_csv(paths.results('recordings', 'readout_histograms.csv'))
     ses, hist = {}, {}
@@ -126,7 +126,6 @@ def reference(p, ses):
     return evaluate(p, ses, n_trials=REF_TRIALS, seed=REF_SEED)
 
 
-
 def gain_sweep(out, rho, factors, seed=0):
     """The simulated trials of an evaluate() output read out at the all-units gain x each factor, with noise share
     rho: one row per gain with the decoding strength (mu_on) and the On/Off statistics."""
@@ -153,7 +152,7 @@ def summary(out, ses, hist):
 def loss(r, d, h):
     """Fit loss of one decoded population: mean squared scaled error of the six statistics plus W_HIST x the summed
     squared Hellinger-type distance between the model's and the data's On and Off length distributions (states of
-    40-580 ms). r: model statistics (onoff.stats), d: data columns over sessions, h: data length counts by state."""
+    40 ms or longer). r: model statistics (onoff.stats), d: data columns over sessions, h: data length counts by state."""
     L = np.mean([((r[mk] - d[dk].mean()) / sc) ** 2 for dk, mk, sc in LOSS_STATS])
     for st in ('on', 'off'):
         p, q = r['h_' + st][2:], h[st][2:]
