@@ -19,17 +19,14 @@ def draw(fits, glmm, weights):
         n, err, cen = f['n'], f['n'] - f['k'], f['bin_ms']
         width = 0.85 * (cen[1] - cen[0])
         xmax = cen[-1] + (cen[1] - cen[0]) / 2                                 # the delay window (ms)
-        # a, b: trials and errors per bin
+        # a, b: trials per bin
         a = box(x0, 2.05)
         a.bar(cen, n, width=width, color=GREY, alpha=0.6, lw=0)
-        a.bar(cen, err, width=width, color=C_FIT, lw=0)
         a.set_ylim(0, 4000); a.set_yticks([0, 2000, 4000])
         a.set_xlim(0, xmax); a.set_xticks([0, xmax / 3, 2 * xmax / 3, xmax], [])
         a.set_title(TITLES[off], fontsize=8, pad=4)
         if j == 0:
             a.set_ylabel('Trials per bin')
-            a.text(0.97, 0.97, 'All trials', color=GREY, fontsize=7, ha='right', va='top', transform=a.transAxes)
-            a.text(0.97, 0.84, 'Errors', color=C_FIT, fontsize=7, ha='right', va='top', transform=a.transAxes)
         letter(a, 'ab'[j])
         # c, d: error rate, data and the best-fitting NMDA model
         a = box(x0, 0.5)
