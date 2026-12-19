@@ -3,7 +3,7 @@
 results/recordings/
   readout_per_session.csv   On/Off statistics per session, decoded population and random draw (Figs. 2, S2-S4)
   readout_histograms.csv    state-length counts pooled over sessions, per decoded population (model fit)
-  per_trial.csv             per-trial Off statistics, cue and stop condition of all trials, all units (Fig. 3b-d)
+  per_trial.csv             per-trial Off statistics, cue and stop condition of all trials, all units (Figs. 3b-d, S6)
   precue_acf.csv            autocorrelation of the pre-cue z of each decoded population, random draws averaged (Fig. S1b)
   example_delay_z.npz       delay z of the session closest to the mean decoding strength, with its mixture fit (Fig. S1c)
   procrustes.csv, pca_plane.csv  Procrustes similarity and the PCA plane of an example session (Fig. 4d, e)

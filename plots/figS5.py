@@ -6,6 +6,7 @@ from nmdaint import decoder
 from .style import GREY, INK, LIGHT, letter
 
 LO = -1.0        # lower end of the R2 axis; lower values are marked at the axis with their value
+CHANCE = 0.5     # accuracy of a decoder of two cue locations at chance: the lower end of the accuracy axis
 
 
 def draw(acc, r2):
@@ -27,7 +28,8 @@ def draw(acc, r2):
     lam, m, se = acc.columns.values, acc.mean().values, acc.sem().values
     ax.fill_between(lam, m - se, m + se, color=INK, alpha=0.15, lw=0)
     ax.plot(lam, m, '-o', color=INK, ms=2.2, lw=1)
-    ax.set_ylim(0.65, 0.75)
+    ax.set_ylim(CHANCE, 0.75); ax.set_yticks([0.5, 0.6, 0.7])              # from chance
+    ax.text(0.03, 0.02, 'Chance', color=GREY, fontsize=7, va='bottom', transform=ax.transAxes)
     ax.set_ylabel('Leave-one-out accuracy')
     letter(ax, 'a', x=-0.24, y=1.0)
 

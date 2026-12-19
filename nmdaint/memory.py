@@ -4,8 +4,8 @@ single_dip: every trial has one dip of the common input (fitted depth, no other 
 (0-1,000 ms in 25 ms steps) starting 500 ms after cue onset; memory held at the end of the delay (no read-out).
 
 tau_sweep: the fitted NMDA model with its own random dips and only tau_N changed, read out like the data with the
-all-units gain of the fitted model (readout.reference; fixed, not recalibrated): per trial, the fraction of the delay Off and whether
-the memory was held. Input of behaviour.fit_tau.
+all-units gain of the fitted model (readout.reference; fixed, not recalibrated): per trial, the fraction of the delay Off, the longest
+Off period and whether the memory was held. Input of behaviour.fit_tau.
 """
 import numpy as np
 
@@ -24,11 +24,12 @@ def single_dip(p, lengths=LENGTHS, n=N_DIP, onset=ONSET):
 
 
 def tau_sweep(p, tau, gain, n_trials=N_SWEEP):
-    """Fraction of the delay Off and memory held of n_trials trials with tau_N = tau."""
+    """Fraction of the delay Off, longest Off period (fraction of the delay) and memory held of n_trials trials with
+    tau_N = tau."""
     rng = np.random.default_rng(int(tau))
     p = {**p, 'tau_N': float(tau)}
     rho = readout.RHO['all']
-    frac, held, thr = [], [], None
+    frac, longest, held, thr = [], [], [], None
     for b in range(n_trials // BATCH):
         sim = ratemodel.simulate(p, BATCH, seed=90000 + b)
         dw, tz = readout.rate_diff(sim)
@@ -36,6 +37,7 @@ def tau_sweep(p, tau, gain, n_trials=N_SWEEP):
         if thr is None:
             thr = readout.null_threshold(dw.shape, rho, rng)
         state = onoff.label(gain * dw + readout.noise(dw.shape, rho, rng), thr, valid)
-        frac.append((state[:, delay] == -1).mean(1))
+        s = onoff.trial_stats(state, delay)
+        frac.append(s['frac_off']); longest.append(s['longest_off'])
         held.append(ratemodel.memory_correct(sim))
-    return np.concatenate(frac), np.concatenate(held)
+    return np.concatenate(frac), np.concatenate(longest), np.concatenate(held)

@@ -44,6 +44,7 @@ short-term-plasticity variant), and the spiking ring-attractor network.
 | S2 | `figS2.ipynb` | rate model, read-out of 7 populations (30 s); optional: data decoder on one session | the data's On/Off statistics |
 | S3, S4 | `figS3.ipynb`, `figS4.ipynb` | control without dips, STP model (1-3 min) | the data's On/Off statistics |
 | S5 | `figS5.ipynb` | synthetic sessions decoded at nine L2 penalties (12 min) | the decoder's accuracy at each penalty |
+| S6 | `figS6.ipynb` | mixed model and tau fit with the longest Off period (1 min) | per-trial statistics; tau sweep |
 
 ## Running
 
@@ -53,7 +54,7 @@ github.com/jmourabarbosa/panichello. By default they are read from `../panichell
 
 ```
 pip install -e .                    # Python 3.11-3.13; versions in requirements.txt (netrep is installed from GitHub)
-jupyter notebook figure_notebooks/  # the figures: about 30 min for all nine
+jupyter notebook figure_notebooks/  # the figures: about 30 min for all ten
 
 # only to recompute results/ (not needed for the notebooks):
 python scripts/recordings.py        # decoders of the recordings, ~1.5-4 h on 4 cores (needs the data)

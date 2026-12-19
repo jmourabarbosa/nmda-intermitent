@@ -7,7 +7,8 @@ from nmdaint.behaviour import wilson
 from .style import C_FIT, C_STP, GREY, INK, limits
 
 DPI = 300
-STATS = {'frac_off': 'Total Off time', 'n_off': '# Off states', 'end_off': 'Ends Off', 'prev_error': 'Previous unrewarded'}
+STATS = {'frac_off': 'Total Off time', 'longest_off': 'Longest Off', 'n_off': '# Off states', 'end_off': 'Ends Off',
+         'prev_error': 'Previous unrewarded'}
 
 
 def letter(ax, txt, x=-0.3, y=1.04):
@@ -19,6 +20,25 @@ def stars(p):
 
 
 XLIM_D, BIN_D = (115, 235), 5   # d: x axis and histogram bins (ms); samples outside are not drawn
+
+
+def weights_panel(a, glmm, weights):
+    """Weight of each statistic in the joint logistic mixed model of errors (behaviour.glmm), with the session weights."""
+    g, sw = glmm.set_index('predictor'), weights
+    order = g.beta.sort_values(ascending=False).index                         # largest weight on top
+    jit = np.random.default_rng(0)
+    for q, stat in enumerate(order):
+        col = INK if g.loc[stat, 'p_lrt'] < 0.05 else GREY                       # black when significant
+        r, s = g.loc[stat], sw[sw.predictor == stat]
+        a.plot(s.beta, q + jit.uniform(-0.18, 0.18, len(s)), '.', ms=2.5, color=GREY, alpha=0.5, mew=0)
+        a.plot([r.ci_lo, r.ci_hi], [q, q], color=col, lw=1.4, solid_capstyle='butt')
+        a.plot(r.beta, q, 'o', ms=4, color=col)
+        a.text(max(r.ci_hi, s.beta.max()) + 0.04, q, stars(r.p_lrt), ha='left', va='center_baseline', fontsize=7)
+    a.axvline(0, color=GREY, ls=(0, (3, 2)), lw=0.6)
+    limits(a, 'x', -0.7, 0.8, np.r_[sw.beta, g.ci_lo, g.ci_hi], [-0.5, 0, 0.5], ['−0.5', '0', '0.5'])
+    a.set_yticks(range(len(order)), [STATS[s] for s in order]); a.set_ylim(len(order) - 0.5, -0.5)
+    a.tick_params(axis='y', length=0)
+    a.set_xlabel(r'$\beta$ weight')
 
 
 def draw(single_dip, glmm, weights, tau):
@@ -42,22 +62,7 @@ def draw(single_dip, glmm, weights, tau):
         sx.text(x, y, f'{model.upper()} model', color=col, fontsize=7, ha=ha, va='center' if ha == 'left' else 'top',
                 transform=xa)
     letter(sx, 'a')
-    # b: weight of each statistic in the joint logistic mixed model of errors
-    g, sw = glmm.set_index('predictor'), weights
-    order = g.beta.sort_values(ascending=False).index                         # largest weight on top
-    jit = np.random.default_rng(0)
-    for q, stat in enumerate(order):
-        col = INK if g.loc[stat, 'p_lrt'] < 0.05 else GREY                       # black when significant
-        r, s = g.loc[stat], sw[sw.predictor == stat]
-        a.plot(s.beta, q + jit.uniform(-0.18, 0.18, len(s)), '.', ms=2.5, color=GREY, alpha=0.5, mew=0)
-        a.plot([r.ci_lo, r.ci_hi], [q, q], color=col, lw=1.4, solid_capstyle='butt')
-        a.plot(r.beta, q, 'o', ms=4, color=col)
-        a.text(max(r.ci_hi, s.beta.max()) + 0.04, q, stars(r.p_lrt), ha='left', va='center_baseline', fontsize=7)
-    a.axvline(0, color=GREY, ls=(0, (3, 2)), lw=0.6)
-    limits(a, 'x', -0.7, 0.8, np.r_[sw.beta, g.ci_lo, g.ci_hi], [-0.5, 0, 0.5], ['−0.5', '0', '0.5'])
-    a.set_yticks(range(len(order)), [STATS[s] for s in order]); a.set_ylim(len(order) - 0.5, -0.5)
-    a.tick_params(axis='y', length=0)
-    a.set_xlabel(r'$\beta$ weight')
+    weights_panel(a, glmm, weights)                            # b
     letter(a, 'b', x=-0.88)
     # c: fraction correct against Off time, data and the best-fitting NMDA model
     t = tau

@@ -1,7 +1,7 @@
 """Off states and errors in the recordings.
 
-Per trial (all-units decoder; onoff.trial_stats): fraction of the delay Off, number of Off periods and whether the
-delay ends Off; and whether the previous trial was not rewarded. Errors are wrong-target responses; trials that ended
+Per trial (all-units decoder; onoff.trial_stats): fraction of the delay Off, longest Off period, number of Off periods
+and whether the delay ends Off; and whether the previous trial was not rewarded. Errors are wrong-target responses; trials that ended
 otherwise (fixation or target breaks, stopped by the experimenter) are left out (select).
 
 glmm: a logistic mixed model of errors on these four statistics together, all selected trials,
@@ -17,7 +17,7 @@ fit_tau: the NMDA time constant fitted to the pooled performance against the fra
 P(memory held | Off fraction) from simulations with each tau_N (memory.tau_sweep), in 10 bins of the Off
 fraction, interpolated in log tau; P(correct) = p0 x [P(held) + G x (1 - P(held))], a lost memory being a guess
 among the 8 cues (G = 1/8). Maximum likelihood over tau_N and p0; bootstrap over sessions, resampled within each
-monkey.
+monkey. The longest Off period can take the place of the fraction of the delay Off (off='longest_off'; Fig. S6).
 """
 import gpboost as gpb
 import numpy as np
@@ -86,7 +86,7 @@ def glmm(trials, stats=STATS):
 
 
 # ------------------------------------------------------------------------------------------------ tau fit
-EDGES = np.r_[np.arange(0, 1.0, 0.1), 1.0001]     # bins of the fraction of the delay Off
+EDGES = np.r_[np.arange(0, 1.0, 0.1), 1.0001]     # bins of the fraction of the delay Off (or of the longest Off period)
 NB = len(EDGES) - 1
 P0 = np.linspace(0.3, 1.0, 701)
 G = 1 / 8
@@ -114,11 +114,11 @@ def best_tau(k, n, Hf, g=G):
     return (i, j) if np.ndim(k) > 1 else (i[0], j[0])
 
 
-def fit_tau(trials, fine, Hf, seed=0, g=G):
+def fit_tau(trials, fine, Hf, seed=0, g=G, off='frac_off'):
     """Best tau_N and p0 for all trials pooled, the bootstrap distribution of tau_N (sessions resampled within each
     monkey, so that every resample keeps each monkey's number of sessions), and the data per Off bin (correct k,
-    trials n)."""
-    b, c, s = bins(trials.frac_off.values), trials.correct.values, trials.session.values
+    trials n). off: the per-trial Off measure that is binned, as in the simulations behind Hf."""
+    b, c, s = bins(trials[off].values), trials.correct.values, trials.session.values
     names = np.unique(s)
     ks = np.array([np.bincount(b[s == x], weights=c[s == x], minlength=NB) for x in names])
     ns = np.array([np.bincount(b[s == x], minlength=NB) for x in names])
