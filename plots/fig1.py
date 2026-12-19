@@ -25,18 +25,20 @@ def draw(e, lengths, gains, quiet, cue_dur, r_max):
     shade(a, tz, state)
     a.axvspan(0, cue_dur, color=LIGHT, lw=0)
     a.plot(t, e['rc'] / r_max, color=INK)
-    a.plot(t, e['ru'] / r_max, color=C_UN)
     a.plot(t, e['sc'], color=INK, ls=(0, (1, 1.5)))
-    a.plot(t, e['su'], color=C_UN, ls=(0, (1, 1.5)))
-    a.set_ylim(0, 1); a.set_yticks([0, 0.5, 1], ['0', '', '1']); a.set_ylabel('Rate / NMDA')
+    a.plot(t, e['ru'] / r_max, color=C_UN, lw=1.1, zorder=4)
+    a.plot(t, e['su'], color=C_UN, ls=(0, (1, 1.5)), zorder=4)
+    a.set_ylim(-0.06, 1)                                       # below 0, so that the silent uncued pool shows
+    a.set_yticks([0, 0.5, 1], ['0', '', '1']); a.set_ylabel('Rate / NMDA')
     xa = a.get_xaxis_transform()
     for dx, label in ((1, 'With attention fluctuations'), (-1, 'Without attention fluctuations')):
         a.annotate('', xy=(quiet + dx * span * 160 / 2800, 1.06), xytext=(quiet + dx * span * 15 / 2800, 1.06), xycoords=xa,
                    textcoords=xa, arrowprops=dict(arrowstyle='-|>', color=INK, lw=0.6, mutation_scale=5), annotation_clip=False)
         a.text(quiet + dx * span * 180 / 2800, 1.06, label, transform=xa, fontsize=7.5, va='center', ha='left' if dx > 0 else 'right')
     mid = (t > quiet / 2 - 100) & (t < quiet / 2 + 100)       # labels in the middle of the delay without dips
-    a.text(quiet / 2, e['sc'][mid].max() + 0.04, 'NMDA', fontsize=7.5, ha='center', va='bottom')
-    a.text(quiet / 2, e['rc'][mid].min() / r_max - 0.04, 'Rate', fontsize=7.5, ha='center', va='top')
+    a.text(quiet / 2, e['sc'][mid].max() + 0.04, 'NMDA, cued pool', fontsize=7.5, ha='center', va='bottom')
+    a.text(quiet / 2, e['rc'][mid].min() / r_max - 0.04, 'Rate, cued pool', fontsize=7.5, ha='center', va='top')
+    a.text(quiet / 2, 0.03, 'Uncued pool (rate and NMDA)', color=C_UN, fontsize=7.5, ha='center', va='bottom')
     for lab, v, c in (('Off', -1, C_OFF), ('On', 1, C_ON)):  # the first Off state, the first On state with dips
         first = [(a0, b0) for a0, b0 in onoff.runs(state == v) if v == -1 or tz[a0] > quiet][:1]
         for a0, b0 in first:

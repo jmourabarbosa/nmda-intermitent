@@ -17,7 +17,7 @@ def draw(acc, r2):
     for a in (ax, bx):
         a.axvline(decoder.LAM, color=GREY, ls=':', lw=0.8)
         a.set_xscale('log')
-        a.set_xlim(decoder.LAMS[0] / 1.6, decoder.LAMS[-1] * 1.6)
+        a.set_xlim(decoder.LAMS[0] / 3, decoder.LAMS[-1] * 1.6)
         a.set_xticks(10.0 ** np.arange(-3, 6, 2))
         a.minorticks_off()
         a.set_xlabel(r'L2 penalty $\lambda$')

@@ -37,7 +37,7 @@ short-term-plasticity variant), and the spiking ring-attractor network.
 | figure | notebook (`figure_notebooks/`) | runs live (time) | loads from `results/` |
 |---|---|---|---|
 | 1 | `fig1.ipynb` | rate model, read-out (40 s) | the data's On/Off statistics |
-| 2 | `fig2.ipynb` | rate model read out at varying gain (3 min) | the data's On/Off statistics |
+| 2 | `fig2.ipynb` | rate model read out at varying gain (2 min) | the data's On/Off statistics |
 | 3 | `fig3.ipynb` | single-dip test, mixed model, tau fit (2 min) | per-trial statistics; tau sweep (optional rerun) |
 | 4 | `fig4.ipynb` | network read-out, tuning, PCA, Procrustes (20 min) | network spike counts; the data's Procrustes and PCA plane |
 | S1 | `figS1.ipynb` | read-out, calibration, synthetic validation (3 min) | the data's pre-cue z autocorrelation and one session's delay z |
