@@ -15,6 +15,8 @@ import copy
 
 import numpy as np
 import pandas as pd
+from scipy.stats import bootstrap
+from sklearn.linear_model import LinearRegression
 
 from . import decoder, onoff, ratemodel, readout
 from .onoff import STEP, WIN
@@ -115,13 +117,10 @@ def gain_r2(sweep, n_boot=2000, seed=0):
     """Per penalty of a penalty_sweep table: R2 of the proportional fit c = b k of the calibrated gain to the tuning
     strength over the synthetic sessions (negative when the fit is worse than a constant), with a 95% bootstrap
     interval over sessions."""
-    def r2(k, c):
-        b = (k * c).sum() / (k * k).sum()
-        return 1 - ((c - b * k) ** 2).sum() / ((c - c.mean()) ** 2).sum()
-
+    r2 = lambda k, c: LinearRegression(fit_intercept=False).fit(k[:, None], c).score(k[:, None], c)
     rng, rows = np.random.default_rng(seed), []
     for lam, g in sweep.groupby('lam'):
         k, c = g.k.values, g.gain_c.values
-        lo, hi = np.percentile([r2(k[i], c[i]) for i in rng.integers(0, len(k), (n_boot, len(k)))], (2.5, 97.5))
-        rows.append(dict(lam=lam, r2=r2(k, c), r2_lo=lo, r2_hi=hi))
+        ci = bootstrap((k, c), r2, paired=True, vectorized=False, n_resamples=n_boot, method='percentile', rng=rng).confidence_interval
+        rows.append(dict(lam=lam, r2=r2(k, c), r2_lo=ci.low, r2_hi=ci.high))
     return pd.DataFrame(rows)

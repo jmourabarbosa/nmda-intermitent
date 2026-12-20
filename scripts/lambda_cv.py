@@ -1,12 +1,10 @@
-"""Leave-one-out accuracy of the all-units decoder (decoder.ridge_logistic_loo, true labels) at each L2 penalty of
-decoder.LAMS, at the delay time points every 50 ms, for each session and cue pair (about 2 min on 4 cores).
+"""Leave-one-out accuracy of the all-units decoder (decoder.confidence, true labels) at each L2 penalty of
+decoder.LAMS, at the delay time points every 50 ms, for each session and cue pair (about 1 min on 4 cores).
 
 results/recordings/lambda_cv.csv   accuracy per session, cue pair and penalty (Fig. S2f)
 
-usage: python scripts/lambda_cv.py [--jobs 4]
+usage: python scripts/lambda_cv.py
 """
-import argparse
-
 import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
@@ -20,18 +18,13 @@ def run_session(path):
     rows = []
     for c in S.pairs:
         idx, y, _ = S.labels[c]
-        X = S.Z[idx][:, tsel].transpose(1, 0, 2)
-        for lam in decoder.LAMS:
-            eta = decoder.ridge_logistic_loo(X, y[None], lam)[0][0]
-            rows.append(dict(session=S.name, pair=c, lam=lam, accuracy=np.mean((eta > 0) == (y == 1))))
+        rows += [dict(session=S.name, pair=c, lam=lam, accuracy=np.mean(decoder.confidence(S.Z[idx][:, tsel], y[None], lam) > 0.5))
+                 for lam in decoder.LAMS]
     return rows
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--jobs', type=int, default=4)
-    a = ap.parse_args()
-    rows = Parallel(n_jobs=a.jobs, verbose=5)(delayed(run_session)(f) for f in sorted(REC.files()))
+    rows = Parallel(n_jobs=4, verbose=5)(delayed(run_session)(f) for f in sorted(REC.files()))
     pd.DataFrame([r for s in rows for r in s]).to_csv(paths.results('recordings', 'lambda_cv.csv'), index=False)
 
 

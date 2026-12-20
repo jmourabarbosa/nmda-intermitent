@@ -17,9 +17,10 @@ sigma^2), mean 1; E->I, I->E and I->I are uniform.
 Heterogeneity, fixed per network: firing thresholds (SD sd_vth, stratified along the ring), and each E cell i gets a
 fraction h_i of its E->E input through a broad kernel 1 + kappa_broad cos(dtheta) instead of W.
 
-Common input m(t): 1, except during dips (Poisson onsets, gamma lengths, from cue onset) when it drops to 1 - depth,
-with 10 ms ramps. The E cells receive m_eff = m + kick_A (m - m_bar), m_bar following m instantly into a dip and
-recovering with tau_kick, so the input overshoots after each dip. Interneurons get a constant nu_ext.
+Common input m(t) (ratemodel.common_input): 1, except during dips (Poisson onsets, gamma lengths, from cue onset) when
+it drops to 1 - depth, with 10 ms ramps. The E cells receive m_eff = m + kick_A (m - m_bar), m_bar following m
+instantly into a dip and recovering with tau_kick, so the input overshoots after each dip. Interneurons get a
+constant nu_ext.
 Simulated with Brian 2 (Stimberg et al. 2019), exponential Euler at dt (the Mg2+ block held over each step). The
 all-to-all sums are set at every step by a network operation (the E->E sum as a circular convolution by FFT, as in
 the Brian 2 implementation of this model in neurodynex3.working_memory_network); the trials of a batch are simulated
@@ -31,11 +32,9 @@ import numpy as np
 from joblib import Parallel, delayed
 from brian2 import Hz, ms, mV, nS, pA, pF
 from scipy import stats
+from scipy.ndimage import uniform_filter1d
 
-from .ratemodel import smooth_ramps
-
-b2.prefs.codegen.target = 'cython'
-b2.BrianLogger.log_level_error()
+from .ratemodel import common_input          # which also sets the Brian 2 preferences
 
 P = dict(
     N_E=2048, N_I=512,                                                       # populations
@@ -86,23 +85,6 @@ class Network:
         return self.p['cue_amp'] * np.exp(-d ** 2 / (2 * np.deg2rad(self.p['cue_sigma_deg']) ** 2))
 
 
-def dips(n_tr, T, p, rng, t_free):
-    """(n_tr, n) common input at resolution dt over T ms with random dips after t_free ms (the dip process starts
-    up to 500 ms before t_free, so that it is near-stationary there)."""
-    dt = p['dt']
-    m = np.ones((n_tr, int(round(T / dt))))
-    for k in range(n_tr):
-        t = t_free - rng.random() * 500 + rng.exponential(1000 / p['dip_rate'])
-        while t < T:
-            d = rng.gamma(p['dip_shape'], p['dip_mean'] / p['dip_shape'])
-            if t + d > t_free:
-                a = max(t, t_free)
-                length = t + d - a
-                m[k, int(a / dt):int(min(T, a + length) / dt)] = 1 - p['dip_depth']
-            t += d + rng.exponential(1000 / p['dip_rate'])
-    return smooth_ramps(m, int(round(p['ramp'] / dt)))
-
-
 def overshoot(m, A, a):
     """m_eff = m + A (m - m_bar): m_bar follows m instantly downwards and relaxes to it upwards (factor a per step)."""
     out, mb = np.empty_like(m), m[:, 0].copy()
@@ -144,7 +126,7 @@ def simulate(net, cue_deg, seed=0, rec_idx=(), raster=False, dip_free=0.0, t_aft
     B, NE, NI, dt = len(cue_deg), p['N_E'], p['N_I'], p['dt']
     rng = np.random.default_rng(seed)
     T = p['t_pre'] + p['t_delay']
-    m = dips(B, T, p, rng, p['t_pre'] + dip_free)
+    m = common_input(B, T, p, rng, p['t_pre'] + dip_free, p['ramp'])
     m = np.c_[m, np.ones((B, int(round(t_after / dt))))]
     m_eff = overshoot(m, p['kick_A'], np.exp(-dt / p['tau_kick']))
     b2.seed(int(rng.integers(0, 2 ** 31 - 1)))
@@ -213,18 +195,13 @@ def simulate(net, cue_deg, seed=0, rec_idx=(), raster=False, dip_free=0.0, t_aft
                 t1=np.arange(m.shape[1] // b1) * 1.0 - p['t_pre'])
 
 
-def _smooth(x, w):
-    """Circular running mean over 2w + 1 cells."""
-    return np.array([np.convolve(np.r_[r[-w:], r, r[:w]], np.ones(2 * w + 1) / (2 * w + 1), 'valid') for r in x])
-
-
 def memory(sim, net, min_rate=15.0, min_s=0.2):
     """Memory held at the end of the delay (last 100 ms), from the whole E population: if a bump of activity is
     active (smoothed rate profile peaking > min_rate Hz above its median), whether its peak is within 22.5 deg of the
     cue; otherwise (e.g. the trial ends in a dip) the same test on the NMDA gating profile (peak > min_s)."""
-    w = int(round(net.p['N_E'] * 10 / 360))
+    smooth = lambda x: uniform_filter1d(x, 2 * int(round(net.p['N_E'] * 10 / 360)) + 1, axis=1, mode='wrap')   # over +-10 deg
     held = {}
-    for nm, prof, thr in (('rate', _smooth(sim['c_end'] / 0.1, w), min_rate), ('nmda', _smooth(sim['s_end'], w), min_s)):
+    for nm, prof, thr in (('rate', smooth(sim['c_end'] / 0.1), min_rate), ('nmda', smooth(sim['s_end']), min_s)):
         base = np.median(prof, 1, keepdims=True)
         top = np.maximum(prof - base - 0.5 * (prof.max(1, keepdims=True) - base), 0)
         ang = np.rad2deg(np.arctan2(top @ np.sin(net.theta_E), top @ np.cos(net.theta_E)))

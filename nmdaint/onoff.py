@@ -11,6 +11,7 @@ States are labelled 0-1,400 ms after cue onset; fractions of time On/Off are tak
 The decoding strength mu_on is the upper mean of a two-component Gaussian mixture fitted to the delay z values.
 """
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
 from sklearn.mixture import GaussianMixture
 
 STEP, WIN = 10, 100        # ms between time points; ms of the windows in which rates are counted
@@ -25,9 +26,8 @@ def windows(t):
 
 
 def window_sum(x, k):
-    """Sums of k consecutive samples along axis 1, one per starting sample (running sums), in the dtype of x."""
-    c = np.cumsum(np.concatenate([np.zeros_like(x[:, :1]), x], 1), 1)
-    return c[:, k:] - c[:, :-k]
+    """Sums of k consecutive samples along axis 1, one per starting sample (running sums)."""
+    return sliding_window_view(x, k, axis=1).sum(-1)
 
 
 def runs(mask):

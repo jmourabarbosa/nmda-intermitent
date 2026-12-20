@@ -1,4 +1,4 @@
-"""Everything computed from the recordings (about 4 h on 4 cores; sessions are cached in cache/recordings/).
+"""Everything computed from the recordings (about 15 min on 4 cores; sessions are cached in cache/ by joblib.Memory).
 
 results/recordings/
   readout_per_session.csv   On/Off statistics per session, decoded population and random draw (Figs. 2, S2-S4)
@@ -8,14 +8,11 @@ results/recordings/
   example_delay_z.npz       delay z of the session closest to the mean decoding strength, with its mixture fit (Fig. S1c)
   procrustes.csv, pca_plane.csv  Procrustes similarity and the PCA plane of an example session (Fig. 4d, e)
 
-usage: python scripts/recordings.py [--jobs 4]
+usage: python scripts/recordings.py
 """
-import argparse
-import os
-
 import numpy as np
 import pandas as pd
-from joblib import Parallel, delayed
+from joblib import Memory, Parallel, delayed
 
 from nmdaint import onoff, paths, population, readout, recordings as REC
 
@@ -24,10 +21,8 @@ ACF_LAGS = range(31)              # time points (0-300 ms)
 LABELS = {kind_k: lab for lab, kind_k in readout.SETS.items()}     # (kind, k) -> the read-out's name of the population
 
 
+@Memory(paths.CACHE, verbose=0).cache
 def run_session(path):
-    f = paths.cache('recordings', os.path.basename(path).replace('.mat', '.npz'))
-    if os.path.exists(f):
-        return dict(np.load(f, allow_pickle=True))['res'].item()
     S = REC.Session(path)
     pre = S.t < 0
     res = dict(name=S.name, rows=[], hists={}, acf={})
@@ -57,15 +52,11 @@ def run_session(path):
     res['procrustes'], res['pca'] = population.analyse(S.Z[:, S.delay][:, :, H2], S.Z[:, S.t < 0][:, :, H2], S.cue,
                                                        st[:, S.delay[S.sw]], plane=S.name == EXAMPLE_PCA)
     res['cue_ang'] = S.cue_ang
-    np.savez(f, res=np.array(res, dtype=object))
     return res
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--jobs', type=int, default=4)
-    a = ap.parse_args()
-    res = sorted(Parallel(n_jobs=a.jobs, verbose=5)(delayed(run_session)(f) for f in REC.files()), key=lambda r: r['name'])
+    res = sorted(Parallel(n_jobs=4, verbose=5)(delayed(run_session)(f) for f in REC.files()), key=lambda r: r['name'])
 
     rows = pd.DataFrame([r for s in res for r in s['rows']])
     rows.loc[rows.set == 'all', 'n'] = 0

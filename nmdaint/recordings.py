@@ -21,11 +21,10 @@ import os
 
 import numpy as np
 from scipy.io import loadmat
-from scipy.special import expit
 from scipy.stats import f_oneway
 
 from . import decoder, onoff, paths
-from .decoder import LAM, N_SHUFF, zscore
+from .decoder import N_SHUFF, zscore
 from .onoff import STEP, WIN
 from .population import trial_halves
 
@@ -132,11 +131,8 @@ class Session:
         for c in self.pairs:
             idx, _, Y = self.labels[c]
             e = np.flatnonzero((self.cue_err == c) | (self.cue_err == self.opp[c]))
-            if len(e) == 0:
-                continue
-            w = decoder.ridge_logistic_weights(self.Z[idx].transpose(1, 0, 2), Y, LAM)          # T, S, units + 1
-            p = expit(np.einsum('etd,tsd->set', decoder.add_intercept(self.Z_err[e]), w))
-            conf[:, e] = np.where((self.cue_err[e] == c)[None, :, None], p, 1 - p)
+            if len(e):
+                conf[:, e] = decoder.confidence(self.Z[idx], Y, new=(self.Z_err[e], self.cue_err[e] == c))
         return conf
 
     def states(self, conf):

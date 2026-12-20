@@ -23,6 +23,7 @@ import numpy as np
 import rpy2.robjects as ro
 from rpy2.robjects import pandas2ri
 from rpy2.robjects.conversion import localconverter
+from scipy.stats import binomtest, zscore
 
 from .onoff import DELAY
 
@@ -43,11 +44,9 @@ list(fixed = data.frame(predictor = z, beta = coef[, 1], ci_lo = ci[, 1], ci_hi 
 
 
 def zscore_within(d, cols):
-    d = d.copy()
-    for c in cols:
-        g = d.groupby('session')[c]
-        d['z_' + c] = ((d[c] - g.transform('mean')) / g.transform('std').replace(0, np.nan)).fillna(0)
-    return d
+    """d with a column z_<col> for each col: its z score within the session (0 where a session has no variance)."""
+    z = d.groupby('session')[list(cols)].transform(zscore, ddof=1).fillna(0)
+    return d.assign(**{'z_' + c: z[c] for c in cols})
 
 
 def select(trials):
@@ -128,8 +127,6 @@ def fit_tau(trials, fine, Hf, seed=0, g=G, off='frac_off'):
                 p_correct_model=p_correct(Hf[i], P0[j], g))
 
 
-def wilson(k, n, z=1.96):
-    p = k / np.maximum(n, 1)
-    c = (p + z * z / (2 * n)) / (1 + z * z / n)
-    h = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
-    return c - h, c + h
+def wilson(k, n):
+    """Wilson 95% interval of each proportion k / n: (lower, upper)."""
+    return np.array([binomtest(int(a), int(b)).proportion_ci(method='wilson') for a, b in zip(k, n)]).T
