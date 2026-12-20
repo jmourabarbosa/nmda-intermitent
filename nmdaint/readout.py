@@ -25,6 +25,8 @@ from .onoff import STEP, WIN
 
 SETS = {'top 5': ('top', 5), 'top 20': ('top', 20), 'top 50': ('top', 50), 'rand 5': ('random', 5),
         'rand 20': ('random', 20), 'rand 50': ('random', 50), 'all': ('all', None)}
+KS = (5, 10, 20, 50)                             # the population sizes every session has
+SUBSAMPLES = {**{f'top {k}': ('top', k) for k in KS}, **{f'rand {k}': ('random', k) for k in KS}, 'all': ('all', None)}
 GAIN_GRID = 10 ** np.linspace(-2.6, -0.3, 10)
 REF_TRIALS, REF_SEED = 2112, 1                   # the reference calibration of the gains
 # fit loss: scale of each of six statistics (onoff.stats), and the weight of the length-distribution term
@@ -48,14 +50,14 @@ def noise_share():
     return {lab: float(round(m[lab], 2)) for lab in SETS}
 
 
-def load_data():
-    """Recordings, per decoded population: {set: {statistic: values over sessions}} (the statistics of onoff.stats,
-    mu_on and accuracy; random draws averaged within each session) and the pooled state-length counts
-    {(set, 'on'/'off'): 20 ms bins from 0 to 600 ms, then > 600 ms}."""
+def load_data(sets=SETS):
+    """Recordings, per decoded population of sets: {set: {statistic: values over sessions, in session order}} (the
+    statistics of onoff.stats, mu_on and accuracy; random draws averaged within each session) and the pooled
+    state-length counts {(set, 'on'/'off'): 20 ms bins from 0 to 600 ms, then > 600 ms}."""
     rows = pd.read_csv(paths.results('recordings', 'readout_per_session.csv'))
     hrows = pd.read_csv(paths.results('recordings', 'readout_histograms.csv'))
     ses, hist = {}, {}
-    for lab, (s, n) in SETS.items():
+    for lab, (s, n) in sets.items():
         sel = rows[(rows.set == s) & ((rows.n == n) if n else True)]
         cols = [c for c in sel.columns if c not in ('session', 'set', 'n', 'draw')]
         ses[lab] = {c: np.array([np.nanmean(g[c].values) for _, g in sel.groupby('session', sort=True)]) for c in cols}
