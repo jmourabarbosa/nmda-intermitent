@@ -7,7 +7,7 @@ matplotlib==3.11.2
 scikit-learn==1.9.1
 joblib
 pybads==1.5.1
-gpboost==1.8.0
+rpy2==3.5.17                     # and R with lme4 (R 4.3.3, lme4 1.1-35.1)
 brian2==2.11.0
 netrep @ git+https://github.com/ahwillia/netrep
 jupyter
