@@ -7,7 +7,7 @@ shuffles as noise eta alone (traces):
         (onoff.mu_on of the delay z) equals the data's mean over sessions; reference() calibrates the gains that
         every analysis of the fitted models uses;
   eta   unit-variance noise with the autocorrelation of overlapping 100 ms windows plus a constant per-trial offset
-        holding a share RHO of the variance, per decoded population (its pre-cue z autocorrelation at 200 ms).
+        holding a share rho of the variance, per decoded population (its pre-cue z autocorrelation at 200 ms).
 The z score, the On threshold of each trial and the states then come from these traces as in the recordings
 (onoff.read).
 
@@ -27,32 +27,31 @@ SETS = {'top 5': ('top', 5), 'top 20': ('top', 20), 'top 50': ('top', 50), 'rand
         'rand 20': ('random', 20), 'rand 50': ('random', 50), 'all': ('all', None)}
 GAIN_GRID = 10 ** np.linspace(-2.6, -0.3, 10)
 REF_TRIALS, REF_SEED = 2112, 1                   # the reference calibration of the gains
-# fit loss: (data column, model key, scale) of six statistics, and the weight of the length-distribution term
-LOSS_STATS = (('off_per_trial', 'n_off', 0.3), ('off_mean_ms', 'off_mean', 20.0), ('frac_off', 'frac_off', 0.05),
-              ('on_per_trial', 'n_on', 0.3), ('on_mean_ms', 'on_mean', 20.0), ('frac_on', 'frac_on', 0.05))
+# fit loss: scale of each of six statistics (onoff.stats), and the weight of the length-distribution term
+LOSS_SCALE = dict(n_off=0.3, off_mean=20.0, frac_off=0.05, n_on=0.3, on_mean=20.0, frac_on=0.05)
 W_HIST = 50
+RHO_LAG = 200                                    # ms: beyond the 100 ms windows
+
+
+def autocorrelation(z, lags):
+    """Autocorrelation of z (trials, times) at each lag (in time points), around the mean of all trials."""
+    x = z - z.mean()
+    return np.array([(x[:, :x.shape[1] - k] * x[:, k:]).mean() / (x * x).mean() for k in lags])
 
 
 @functools.cache
-def rho_from_data():
+def noise_share():
     """Share of the read-out noise that is constant within a trial, per decoded population: the recordings' pre-cue z
-    autocorrelation at 200 ms (beyond the 100 ms windows; random draws averaged within each session), mean over
-    sessions, to two decimals."""
+    autocorrelation at RHO_LAG (random draws averaged within each session), mean over sessions, to two decimals."""
     a = pd.read_csv(paths.results('recordings', 'precue_acf.csv'))
-    m = a[a.lag_ms == 200].groupby('set').acf.mean()
+    m = a[a.lag_ms == RHO_LAG].groupby('set').acf.mean()
     return {lab: float(round(m[lab], 2)) for lab in SETS}
 
 
-def __getattr__(name):
-    """readout.RHO: rho_from_data(), read from the recordings' results when first used (one dict, kept)."""
-    if name == 'RHO':
-        return rho_from_data()
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-
-
 def load_data():
-    """Recordings, per decoded population: {set: {column: values over sessions}} (random draws averaged within each
-    session) and the pooled state-length counts {(set, 'on'/'off'): 20 ms bins from 0 to 600 ms, then > 600 ms}."""
+    """Recordings, per decoded population: {set: {statistic: values over sessions}} (the statistics of onoff.stats,
+    mu_on and accuracy; random draws averaged within each session) and the pooled state-length counts
+    {(set, 'on'/'off'): 20 ms bins from 0 to 600 ms, then > 600 ms}."""
     rows = pd.read_csv(paths.results('recordings', 'readout_per_session.csv'))
     hrows = pd.read_csv(paths.results('recordings', 'readout_histograms.csv'))
     ses, hist = {}, {}
@@ -63,7 +62,6 @@ def load_data():
         for st in ('on', 'off'):
             h = hrows[(hrows.set == s) & ((hrows.n == n) if n else True) & (hrows.state == st)]
             hist[lab, st] = np.bincount(h.bin_lo_ms.values // 20, weights=h['count'].values, minlength=31)
-            hist[lab, st][29] -= hist[lab, st][30]     # the 580 ms bin also holds the states clipped at 600 ms
     return ses, hist
 
 
@@ -113,7 +111,7 @@ def evaluate(p, ses, n_trials=1056, seed=0, sets=tuple(SETS), sim=None, gains=No
     valid, delay = onoff.windows(tz)
     out = dict(mem=float(ratemodel.memory_correct(sim).mean()), sim=sim, tz=tz, sets={})
     for lab in sets:
-        eta = shuffles(dw.shape, rho_from_data()[lab], rng)
+        eta = shuffles(dw.shape, noise_share()[lab], rng)
         mus = gain_curve(dw, eta, delay, rng) if gains is None else None
         c = gain_for(ses[lab]['mu_on'].mean(), mus) if gains is None else gains[lab]
         z, state = onoff.read(traces(c * dw, eta), valid)
@@ -153,8 +151,8 @@ def summary(out, ses, hist):
 def loss(r, d, h):
     """Fit loss of one decoded population: mean squared scaled error of the six statistics plus W_HIST x the summed
     squared Hellinger-type distance between the model's and the data's On and Off length distributions (states of
-    40 ms or longer). r: model statistics (onoff.stats), d: data columns over sessions, h: data length counts by state."""
-    L = np.mean([((r[mk] - d[dk].mean()) / sc) ** 2 for dk, mk, sc in LOSS_STATS])
+    40 ms or longer). r: model statistics (onoff.stats), d: the data's over sessions, h: data length counts by state."""
+    L = np.mean([((r[k] - d[k].mean()) / sc) ** 2 for k, sc in LOSS_SCALE.items()])
     for st in ('on', 'off'):
         p, q = r['h_' + st][2:], h[st][2:]
         L += W_HIST * np.sum((np.sqrt(p / max(p.sum(), 1)) - np.sqrt(q / q.sum())) ** 2)

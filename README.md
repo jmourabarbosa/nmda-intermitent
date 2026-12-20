@@ -13,24 +13,27 @@ short-term-plasticity variant), and the spiking ring-attractor network.
 | `scripts/` | the few computations too heavy for a notebook; they write `results/` |
 | `results/` | outputs of `scripts/` (decoders of the recordings, the tau sweep, spiking-network simulations) |
 | `plots/` | drawing only: `draw(...)` of each figure takes the notebook's results (`style.py`: shared style) |
-| `tests/` | the decoder against scikit-learn and exact leave-one-out (`pytest tests`) |
+| `tests/` | the decoder against scikit-learn and exact leave-one-out; the On/Off rule on hand-made traces (`pytest tests`) |
 
 ### Methods (`nmdaint/`)
 
 | module | what it does |
 |---|---|
 | `onoff.py` | On/Off states: z score of a trial against its label shuffles, its cluster-mass threshold from the same shuffles, labelling, state statistics, decoding strength (mu_on). Shared by data and rate model; the spiking network uses one pooled threshold. |
-| `decoder.py` | decoders of the cued vs the opposite location: L2 logistic regression with approximate leave-one-out (recordings and spiking network) |
+| `decoder.py` | decoder of the cued vs the opposite location: L2 logistic regression with approximate leave-one-out, label shuffles, confidence in the true cue (recordings, spiking network and synthetic neurons) |
 | `recordings.py` | the recordings: rates, decoded populations (all, top k, random k units), decoder z and states, error trials |
 | `behaviour.py` | Off states and errors: logistic mixed model (GPBoost), NMDA time constant fitted to performance |
 | `ratemodel.py` | NMDA rate model and STP variant |
-| `readout.py` | reading the rate model out like the data (trace c dr + eta against 30 noise traces in the place of the shuffles), fit loss |
+| `readout.py` | reading the rate model out like the data (trace c dr + eta against 30 noise traces in the place of the shuffles), the data's On/Off statistics (`load_data`), fit loss |
 | `fit.py` | fit of the rate model by Bayesian adaptive direct search (PyBADS) |
-| `memory.py` | memory against time Off: single-dip test, tau_N sweep |
+| `memory.py` | memory against time Off: single-dip test, tau_N sweep and its tables |
 | `spiking.py` | LIF ring-attractor network (Brian 2) |
 | `spiking_readout.py` | reading the network out like the data; On/Off tuning of held-out cells |
 | `population.py` | split-half PCA plane (scikit-learn) and Procrustes shape similarity (netrep) of On, Off and pre-cue activity (data and network) |
 | `synthetic.py` | validation of the model read-out on synthetic Poisson neurons, also across L2 penalties |
+
+The On/Off statistics have the same names in the data's tables and in the models (`onoff.stats`): `n_on`, `n_off` (states
+per trial), `on_mean`, `on_median`, `off_mean`, `off_median` (lengths, ms), `frac_on`, `frac_off` (fractions of the delay).
 
 ### Figures
 

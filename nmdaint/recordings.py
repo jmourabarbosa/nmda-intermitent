@@ -6,9 +6,9 @@ after cue onset, 8 cue locations.
 Per session, correct trials:
   rates     spike counts in 100 ms windows every 10 ms (window centres -400 ... 1,400 ms), in Hz, z-scored across
             trials for each unit and time point.
-  decoder   for each cue and its opposite cue (4 pairs) and each time point, decoder.ridge_logistic_loo
-            (leave-one-trial-out), for the true labels and N_SHUFF label shuffles. Confidence = the
-            probability given to the trial's true cue.
+  decoder   for each cue and its opposite cue (4 pairs) and each time point, leave-one-trial-out, for the true
+            labels and N_SHUFF label shuffles (decoder.confidence). Confidence = the probability given to the
+            trial's true cue.
   z         the true confidence against the shuffles at each time point; the On threshold of each trial comes from
             its shuffles; states are labelled 0-1,400 ms (onoff.read).
   unit sets all units; top k units (ranked by a one-way ANOVA of the delay rate across cues, computed on the other
@@ -16,6 +16,7 @@ Per session, correct trials:
 Error trials are decoded with the decoders fitted on all correct trials of their cue pair (same shuffles), with
 rates z-scored by the correct trials' mean and SD.
 """
+import glob
 import os
 
 import numpy as np
@@ -23,7 +24,7 @@ from scipy.io import loadmat
 from scipy.special import expit
 from scipy.stats import f_oneway
 
-from . import decoder, onoff
+from . import decoder, onoff, paths
 from .decoder import LAM, N_SHUFF, zscore
 from .onoff import STEP, WIN
 from .population import trial_halves
@@ -31,7 +32,11 @@ from .population import trial_halves
 KS = (5, 10, 20, 50, 100, 200)    # all drawn, as they fix the random-number sequence; the paper shows 5, 20, 50
 N_RAND = 10
 T_RANGE = (-400, 1400)
-LEN_BINS = np.arange(0, 620, 20)
+
+
+def files():
+    """The session files, the largest first (for parallel jobs)."""
+    return sorted(glob.glob(os.path.join(paths.DATA, '*.mat')), key=lambda f: -os.path.getsize(f))
 
 
 def monkey(session):
@@ -91,7 +96,7 @@ class Session:
         for c in self.pairs:
             idx = np.flatnonzero((self.cue == c) | (self.cue == self.opp[c]))
             y = (self.cue[idx] == c).astype(float)
-            self.labels[c] = idx, y, np.stack([y] + [rng.permutation(y) for _ in range(N_SHUFF)])
+            self.labels[c] = idx, y, decoder.shuffled_labels(y, rng)
         self.rng = rng
 
     def unit_sets(self, rng):
@@ -113,10 +118,9 @@ class Session:
         conf = np.zeros((N_SHUFF + 1, self.n_tr, len(self.t)))
         same = np.array_equal(*units)
         for c in self.pairs:
-            idx, y, Y = self.labels[c]
+            idx, _, Y = self.labels[c]
             for u, h in (((units[0], None),) if same else ((units[0], 0), (units[1], 1))):
-                p = expit(decoder.ridge_logistic_loo(self.Z[idx][:, :, u].transpose(1, 0, 2), Y, LAM)[0])
-                cf = np.where(y[None, None] == 1, p, 1 - p).transpose(0, 2, 1)
+                cf = decoder.confidence(self.Z[idx][:, :, u], Y)
                 m = np.ones(len(idx), bool) if h is None else self.half[idx] == h
                 conf[:, idx[m]] = cf[:, m]
         return conf
@@ -131,8 +135,7 @@ class Session:
             if len(e) == 0:
                 continue
             w = decoder.ridge_logistic_weights(self.Z[idx].transpose(1, 0, 2), Y, LAM)          # T, S, units + 1
-            Xe = np.concatenate([self.Z_err[e], np.full((len(e), len(self.t), 1), decoder.C_INT)], 2)
-            p = expit(np.einsum('etd,tsd->set', Xe, w))
+            p = expit(np.einsum('etd,tsd->set', decoder.add_intercept(self.Z_err[e]), w))
             conf[:, e] = np.where((self.cue_err[e] == c)[None, :, None], p, 1 - p)
         return conf
 
@@ -142,21 +145,14 @@ class Session:
         return z, st[:, self.sw].astype(np.int8)
 
     def readout_row(self, key, conf, z, st):
-        """On/Off statistics of one unit set (one row of the read-out table) and its state-length counts (20 ms bins
-        from 0 to 600 ms, lengths clipped at 600 ms, and > 600 ms)."""
-        dsw = self.delay[self.sw]
-        on = np.array([(b - a) * STEP for s in st for a, b in onoff.runs(s == 1)], int)
-        off = np.array([(b - a) * STEP for s in st for a, b in onoff.runs(s == -1)], int)
+        """On/Off statistics of one unit set (one row of the read-out table: onoff.stats, lengths NaN without states)
+        and its state-length counts."""
+        s = onoff.stats(st, self.delay[self.sw])
+        hist = {name: s.pop(f'h_{name}') for name in ('on', 'off')}
+        for name in ('on', 'off'):
+            if s[f'n_{name}'] == 0:
+                s[f'{name}_mean'] = s[f'{name}_median'] = np.nan
         zz = z[:, self.delay].ravel()
-        row = dict(session=self.name, set=key[0], n=key[1], draw=key[2], n_trials=self.n_tr,
-                   accuracy=float(np.mean(conf[0][:, self.delay] > 0.5)),
-                   on_per_trial=float(np.mean([len(onoff.runs(s == 1)) for s in st])),
-                   off_per_trial=float(np.mean([len(onoff.runs(s == -1)) for s in st])),
-                   on_mean_ms=float(on.mean()) if on.size else np.nan,
-                   on_median_ms=float(np.median(on)) if on.size else np.nan,
-                   off_mean_ms=float(off.mean()) if off.size else np.nan,
-                   off_median_ms=float(np.median(off)) if off.size else np.nan,
-                   frac_on=float(np.mean(st[:, dsw] == 1)), frac_off=float(np.mean(st[:, dsw] == -1)),
-                   mu_on=onoff.mu_on(zz[np.isfinite(zz)], self.rng))
-        hist = {k: np.r_[np.histogram(np.minimum(v, 600), LEN_BINS)[0], np.sum(v > 600)] for k, v in (('on', on), ('off', off))}
-        return row, hist
+        return dict(session=self.name, set=key[0], n=key[1], draw=key[2], n_trials=self.n_tr,
+                    accuracy=float(np.mean(conf[0][:, self.delay] > 0.5)), **{k: float(v) for k, v in s.items()},
+                    mu_on=onoff.mu_on(zz[np.isfinite(zz)], self.rng)), hist

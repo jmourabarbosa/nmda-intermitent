@@ -1,5 +1,5 @@
 """Fit of the rate model to the all-units read-out by BADS (nmdaint/fit.py), 3 starting points per model, about
-1 h per run (about 1 h on 4 cores for both models). The published parameters (ratemodel.FIT): STP, the fit with the
+1 h per run (about 2 h on 4 cores for both models). The published parameters (ratemodel.FIT): STP, the fit with the
 lowest loss (seed 2, 4.63 +- 0.17, mean +- s.e.m. of 10 evaluations); NMDA, the parameters of the earlier fit (made
 with a pooled On threshold), which no new start improved on: on the same 10 seeds, loss 3.71 +- 0.21 against
 4.07 +- 0.14 for the best new fit.

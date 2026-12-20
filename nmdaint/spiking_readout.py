@@ -1,19 +1,17 @@
 """Read-out of the spiking network like the recordings.
 
 Recorded cells: spike counts in 100 ms windows every 10 ms. For each cue and its opposite cue (4 pairs) and each
-time point, decoder.ridge_logistic_loo (on counts) gives leave-one-out confidences of the true cue, with
-the true labels and 30 label shuffles; the true confidence is z-scored against the mean and SD of the shuffles over
-trials and shuffles of the pair at each time point (the recordings use each trial's own shuffles). On
-threshold: 95th percentile of the cluster masses of the shuffles' z (onoff.pooled_threshold); Off below 0.8416.
+time point, the recordings' decoder (on counts) gives leave-one-out confidences of the true cue, with the true
+labels and 30 label shuffles (decoder.confidence). The true confidence is z-scored against the mean and SD of the
+shuffles over trials and shuffles of the pair at each time point (the recordings use each trial's own shuffles).
+On threshold: 95th percentile of the cluster masses of the shuffles' z (onoff.pooled_threshold); Off below 0.8416.
 Correct trials only (memory held).
 """
 import numpy as np
-from scipy.special import expit
 
 from . import decoder, onoff, population
-from .decoder import LAM, N_SHUFF, zscore
+from .decoder import N_SHUFF, zscore
 from .onoff import STEP, WIN
-
 
 
 def windows(counts, t10, t_from=-50, t_to=1450):
@@ -27,33 +25,21 @@ def windows(counts, t10, t_from=-50, t_to=1450):
 def decode(X, cue, rng, units):
     """z of the decoder for the cued location (trials, times) and the null z (shuffles, trials, times); X: window
     counts (trials, times, cells), cue: index 0-7, units: decoded cells."""
-    z = np.full(X.shape[:2], np.nan)
-    zn = np.full((N_SHUFF,) + X.shape[:2], np.nan)
+    z = np.zeros(X.shape[:2])
+    zn = np.zeros((N_SHUFF,) + X.shape[:2])
     for c in range(4):
         idx = np.where((cue == c) | (cue == c + 4))[0]
-        y = (cue[idx] == c).astype(int)
-        Y = np.vstack([y[None], [rng.permutation(y) for _ in range(N_SHUFF)]]).astype(float)
-        p1 = expit(decoder.ridge_logistic_loo(X[idx][:, :, units].transpose(1, 0, 2), Y, LAM)[0]).transpose(0, 2, 1)
-        o = np.where(y[None, :, None] == 1, p1, 1 - p1)                   # confidence of the true cue
+        o = decoder.confidence(X[idx][:, :, units], decoder.shuffled_labels((cue[idx] == c).astype(int), rng))
         mu, sd = o[1:].mean((0, 1)), np.maximum(o[1:].std((0, 1)), 1e-300)
         z[idx], zn[:, idx] = (o[0] - mu) / sd, (o[1:] - mu) / sd
     return z, zn
 
 
-def states(X, cue, rng, units, tz, valid=None, halves=None):
-    """z and On/Off states (trials, times) of the decoder on `units`, or with halves = (half, units of half 0, units
-    of half 1) different cells for the trials of each half."""
+def states(X, cue, rng, units, tz, valid=None):
+    """z and On/Off states (trials, times) of the decoder on `units`, labelled within `valid` (default 0-1,400 ms)."""
     valid = onoff.windows(tz)[0] if valid is None else valid
-    if halves is None:
-        z, zn = decode(X, cue, rng, units)
-    else:
-        half, z, zns = halves[0], np.zeros(X.shape[:2]), []
-        for h in (0, 1):
-            zh, zn = decode(X, cue, rng, halves[1 + h])
-            z[half == h] = zh[half == h]
-            zns.append(zn[:, half == h])
-        zn = np.concatenate(zns, 1)
-    return z, onoff.label(np.nan_to_num(z), onoff.pooled_threshold(zn, valid), valid)
+    z, zn = decode(X, cue, rng, units)
+    return z, onoff.label(z, onoff.pooled_threshold(zn, valid), valid)
 
 
 def read_session(d, seed):
@@ -64,7 +50,7 @@ def read_session(d, seed):
     population.trial_halves(cue, rng)      # not used by the all-units decoder; drawn as it fixes the random sequence
     z, st = states(X, cue, rng, np.where(X.sum((0, 1)) > 0)[0], tz)
     delay = onoff.windows(tz)[1]
-    return dict(z=z, state=st, tz=tz, **onoff.stats(st, delay), mu_on=onoff.mu_on(np.nan_to_num(z)[:, delay], rng))
+    return dict(z=z, state=st, tz=tz, **onoff.stats(st, delay), mu_on=onoff.mu_on(z[:, delay], rng))
 
 
 def tuning(X, tz, cue, rng, n_rep=10):
@@ -74,14 +60,13 @@ def tuning(X, tz, cue, rng, n_rep=10):
     (largest On + Off value), minus the same with shuffled cue labels (aligned to its own maximum); halves swapped;
     n_rep random splits, averaged per cell. Returns {'on', 'off'}: (cells, 8 cue offsets from the preferred cue)."""
     Z = zscore(X)
-    valid, delay = onoff.windows(tz)
+    delay = onoff.windows(tz)[1]
     n_cells = X.shape[2]
     curves, ids = {'on': [], 'off': []}, []
     for _ in range(n_rep):
         perm = rng.permutation(n_cells)
         for lab, test in ((perm[:n_cells // 2], perm[n_cells // 2:]), (perm[n_cells // 2:], perm[:n_cells // 2])):
-            z, zn = decode(X, cue, rng, lab)
-            st = onoff.label(np.nan_to_num(z), onoff.pooled_threshold(zn, valid), valid)[:, delay]
+            st = states(X, cue, rng, lab, tz)[1][:, delay]
             zt = Z[:, delay][:, :, test]
             aligned = []
             for cu in (cue, rng.permutation(cue)):

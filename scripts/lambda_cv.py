@@ -6,8 +6,6 @@ results/recordings/lambda_cv.csv   accuracy per session, cue pair and penalty (F
 usage: python scripts/lambda_cv.py [--jobs 4]
 """
 import argparse
-import glob
-import os
 
 import numpy as np
 import pandas as pd
@@ -33,8 +31,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--jobs', type=int, default=4)
     a = ap.parse_args()
-    files = sorted(glob.glob(os.path.join(paths.DATA, '*.mat')))
-    rows = Parallel(n_jobs=a.jobs, verbose=5)(delayed(run_session)(f) for f in files)
+    rows = Parallel(n_jobs=a.jobs, verbose=5)(delayed(run_session)(f) for f in sorted(REC.files()))
     pd.DataFrame([r for s in rows for r in s]).to_csv(paths.results('recordings', 'lambda_cv.csv'), index=False)
 
 

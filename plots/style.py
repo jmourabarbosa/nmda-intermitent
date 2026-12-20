@@ -28,6 +28,13 @@ def shade(ax, tz, state, step=10):
             ax.axvspan(tz[a] - step / 2, tz[b - 1] + step / 2, color=c, alpha=0.15, lw=0)
 
 
+def length_fractions(counts):
+    """Fraction of states in 40 ms bins from 0 to 600 ms, of the counts in 20 ms bins of onoff.stats (states longer
+    than 600 ms count in the total only)."""
+    counts = np.asarray(counts, float)
+    return (counts[:30][0::2] + counts[:30][1::2]) / max(counts.sum(), 1)
+
+
 def plain_log(ax, bottom):
     """Log y axis from `bottom`, with plain tick labels at 1, 3, 10, 30, ..."""
     ax.set_ylim(bottom=bottom)

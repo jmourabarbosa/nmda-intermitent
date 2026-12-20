@@ -92,9 +92,9 @@ def read(C, valid=None):
 
 
 def stats(state, delay):
-    """On/Off states per trial, their lengths (mean, median, counts in 20 ms bins, the last one 580-600 ms
-    inclusive, then a bin for > 600 ms, as the data's table) and
-    the fraction of the delay (boolean mask over time points) in each state."""
+    """On/Off states per trial (n_on, n_off), their lengths in ms (mean, median; h_on, h_off: counts in 20 ms bins,
+    the last one 580-600 ms inclusive, then a bin for > 600 ms) and the fraction of the delay (boolean mask over time
+    points) in each state. Used for the recordings and the models alike."""
     out = {}
     for name, lab in (('on', 1), ('off', -1)):
         d = [[(b - a) * STEP for a, b in runs(s == lab)] for s in state]
@@ -114,8 +114,13 @@ def trial_stats(state, delay):
                 n_off=np.array([len(L) for L in lengths], float), end_off=(sd[:, -1] == -1).astype(float))
 
 
-def mu_on(z, rng, n_max=40000):
-    """Decoding strength: upper mean of a 2-Gaussian mixture of the z values (at most n_max of them, drawn with rng)."""
+def mixture(z, rng, n_max=40000):
+    """Two-component Gaussian mixture of the z values (at most n_max of them, drawn with rng)."""
     v = z.ravel()
     v = rng.choice(v, n_max, replace=False) if len(v) > n_max else v
-    return float(GaussianMixture(2, random_state=0).fit(v[:, None]).means_.max())
+    return GaussianMixture(2, random_state=0).fit(v[:, None])
+
+
+def mu_on(z, rng):
+    """Decoding strength: the upper mean of the mixture of the z values."""
+    return float(mixture(z, rng).means_.max())

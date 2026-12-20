@@ -28,7 +28,7 @@ all,0,on,500,94
 all,0,on,520,89
 all,0,on,540,58
 all,0,on,560,59
-all,0,on,580,463
+all,0,on,580,68
 all,0,on,600,395
 all,0,off,0,0
 all,0,off,20,0
@@ -59,7 +59,7 @@ all,0,off,500,169
 all,0,off,520,160
 all,0,off,540,131
 all,0,off,560,118
-all,0,off,580,1510
+all,0,off,580,158
 all,0,off,600,1352
 random,5,on,0,5
 random,5,on,20,1316
@@ -90,7 +90,7 @@ random,5,on,500,156
 random,5,on,520,128
 random,5,on,540,125
 random,5,on,560,108
-random,5,on,580,696
+random,5,on,580,99
 random,5,on,600,597
 random,5,off,0,0
 random,5,off,20,0
@@ -121,7 +121,7 @@ random,5,off,500,3193
 random,5,off,520,2779
 random,5,off,540,2510
 random,5,off,560,2200
-random,5,off,580,21544
+random,5,off,580,2930
 random,5,off,600,18614
 random,10,on,0,9
 random,10,on,20,1403
@@ -152,7 +152,7 @@ random,10,on,500,207
 random,10,on,520,152
 random,10,on,540,131
 random,10,on,560,108
-random,10,on,580,626
+random,10,on,580,104
 random,10,on,600,522
 random,10,off,0,0
 random,10,off,20,0
@@ -183,7 +183,7 @@ random,10,off,500,2566
 random,10,off,520,2399
 random,10,off,540,2045
 random,10,off,560,1780
-random,10,off,580,16870
+random,10,off,580,2322
 random,10,off,600,14548
 random,20,on,0,4
 random,20,on,20,1289
@@ -214,7 +214,7 @@ random,20,on,500,239
 random,20,on,520,208
 random,20,on,540,186
 random,20,on,560,161
-random,20,on,580,930
+random,20,on,580,164
 random,20,on,600,766
 random,20,off,0,0
 random,20,off,20,0
@@ -245,7 +245,7 @@ random,20,off,500,2238
 random,20,off,520,1977
 random,20,off,540,1788
 random,20,off,560,1555
-random,20,off,580,14369
+random,20,off,580,2065
 random,20,off,600,12304
 random,50,on,0,15
 random,50,on,20,1071
@@ -276,7 +276,7 @@ random,50,on,500,364
 random,50,on,520,352
 random,50,on,540,287
 random,50,on,560,269
-random,50,on,580,2080
+random,50,on,580,317
 random,50,on,600,1763
 random,50,off,0,0
 random,50,off,20,0
@@ -307,7 +307,7 @@ random,50,off,500,2089
 random,50,off,520,1864
 random,50,off,540,1567
 random,50,off,560,1365
-random,50,off,580,14233
+random,50,off,580,1757
 random,50,off,600,12476
 random,100,on,0,23
 random,100,on,20,712
@@ -338,7 +338,7 @@ random,100,on,500,371
 random,100,on,520,369
 random,100,on,540,256
 random,100,on,560,184
-random,100,on,580,1804
+random,100,on,580,238
 random,100,on,600,1566
 random,100,off,0,0
 random,100,off,20,0
@@ -369,7 +369,7 @@ random,100,off,500,1517
 random,100,off,520,1333
 random,100,off,540,1219
 random,100,off,560,1013
-random,100,off,580,12538
+random,100,off,580,1354
 random,100,off,600,11184
 random,200,on,0,20
 random,200,on,20,394
@@ -400,7 +400,7 @@ random,200,on,500,135
 random,200,on,520,136
 random,200,on,540,106
 random,200,on,560,85
-random,200,on,580,539
+random,200,on,580,118
 random,200,on,600,421
 random,200,off,0,0
 random,200,off,20,0
@@ -431,7 +431,7 @@ random,200,off,500,1022
 random,200,off,520,895
 random,200,off,540,818
 random,200,off,560,754
-random,200,off,580,10539
+random,200,off,580,1020
 random,200,off,600,9519
 top,5,on,0,35
 top,5,on,20,1451
@@ -462,7 +462,7 @@ top,5,on,500,193
 top,5,on,520,184
 top,5,on,540,167
 top,5,on,560,167
-top,5,on,580,1754
+top,5,on,580,187
 top,5,on,600,1567
 top,5,off,0,0
 top,5,off,20,0
@@ -493,7 +493,7 @@ top,5,off,500,138
 top,5,off,520,111
 top,5,off,540,101
 top,5,off,560,108
-top,5,off,580,871
+top,5,off,580,117
 top,5,off,600,754
 top,10,on,0,20
 top,10,on,20,1237
@@ -524,7 +524,7 @@ top,10,on,500,203
 top,10,on,520,197
 top,10,on,540,142
 top,10,on,560,163
-top,10,on,580,1601
+top,10,on,580,208
 top,10,on,600,1393
 top,10,off,0,0
 top,10,off,20,0
@@ -555,7 +555,7 @@ top,10,off,500,120
 top,10,off,520,104
 top,10,off,540,96
 top,10,off,560,84
-top,10,off,580,766
+top,10,off,580,94
 top,10,off,600,672
 top,20,on,0,10
 top,20,on,20,897
@@ -586,7 +586,7 @@ top,20,on,500,206
 top,20,on,520,201
 top,20,on,540,155
 top,20,on,560,181
-top,20,on,580,1679
+top,20,on,580,188
 top,20,on,600,1491
 top,20,off,0,0
 top,20,off,20,0
@@ -617,7 +617,7 @@ top,20,off,500,130
 top,20,off,520,93
 top,20,off,540,103
 top,20,off,560,86
-top,20,off,580,748
+top,20,off,580,122
 top,20,off,600,626
 top,50,on,0,5
 top,50,on,20,449
@@ -648,7 +648,7 @@ top,50,on,500,184
 top,50,on,520,167
 top,50,on,540,164
 top,50,on,560,145
-top,50,on,580,1476
+top,50,on,580,195
 top,50,on,600,1281
 top,50,off,0,0
 top,50,off,20,0
@@ -679,7 +679,7 @@ top,50,off,500,123
 top,50,off,520,125
 top,50,off,540,101
 top,50,off,560,82
-top,50,off,580,759
+top,50,off,580,100
 top,50,off,600,659
 top,100,on,0,1
 top,100,on,20,253
@@ -710,7 +710,7 @@ top,100,on,500,139
 top,100,on,520,154
 top,100,on,540,116
 top,100,on,560,104
-top,100,on,580,953
+top,100,on,580,122
 top,100,on,600,831
 top,100,off,0,0
 top,100,off,20,0
@@ -741,7 +741,7 @@ top,100,off,500,102
 top,100,off,520,86
 top,100,off,540,70
 top,100,off,560,74
-top,100,off,580,751
+top,100,off,580,82
 top,100,off,600,669
 top,200,on,0,0
 top,200,on,20,120
@@ -772,7 +772,7 @@ top,200,on,500,74
 top,200,on,520,61
 top,200,on,540,66
 top,200,on,560,55
-top,200,on,580,506
+top,200,on,580,72
 top,200,on,600,434
 top,200,off,0,0
 top,200,off,20,0
@@ -803,5 +803,5 @@ top,200,off,500,82
 top,200,off,520,68
 top,200,off,540,66
 top,200,off,560,67
-top,200,off,580,762
+top,200,off,580,64
 top,200,off,600,698

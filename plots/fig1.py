@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from nmdaint import onoff
-from .style import C_OFF, C_ON, C_UN, GREY, INK, LIGHT, letter, shade
+from .style import C_OFF, C_ON, C_UN, GREY, INK, LIGHT, length_fractions, letter, shade
 
 SHADES = {'off': ('#16606d', C_OFF, '#86d3e0'), 'on': ('#9c1215', C_ON, '#f39a9c')}
 Z_INK = ('#7f7f7f', INK, '#bdbdbd')
@@ -12,9 +12,9 @@ Z_INK = ('#7f7f7f', INK, '#bdbdbd')
 
 def draw(e, lengths, gains, quiet, cue_dur, r_max):
     """e: the example trial (t, rc, ru, sc, su, m at 1 ms; tz and, of the read-out, z = {name: z at that gain} and the
-    state at the calibrated gain); gains: {name:
-    gain relative to the calibrated one}, the calibrated one (1) in the middle; lengths: {name: onoff.stats of all
-    simulated trials read out at that gain}; quiet: ms of delay without dips; cue_dur: ms; r_max: rate ceiling (Hz)."""
+    state at the calibrated gain); gains: {name: gain relative to the calibrated one}, the calibrated one (1) in the
+    middle; lengths: {name: onoff.stats of all simulated trials read out at that gain}; quiet: ms of delay without
+    dips; cue_dur: ms; r_max: rate ceiling (Hz)."""
     GAINS = [(k, f, k.capitalize()) for k, f in gains.items()]
     t, tz, state = e['t'], e['tz'], e['state']
     span = t[-1] + 1 - t[0]                                    # arrows sized as a fraction of the time axis
@@ -71,7 +71,7 @@ def draw(e, lengths, gains, quiet, cue_dur, r_max):
         ax.tick_params(labelbottom=False)
     # b: length distribution at the calibrated gain (fraction of states in 40 ms bins); triangles: mean length at each gain
     mid = lengths[next(k for k, f in gains.items() if f == 1)]
-    hist = {name: (mid[f'h_{name}'][:30][0::2] + mid[f'h_{name}'][:30][1::2]) / max(mid[f'h_{name}'].sum(), 1) for name in ('off', 'on')}
+    hist = {name: length_fractions(mid[f'h_{name}']) for name in ('off', 'on')}
     top = np.ceil(max(h.max() for h in hist.values()) * 10) / 10          # same axis for both states
     for j, (name, c) in enumerate((('off', C_OFF), ('on', C_ON))):
         h = fig.add_subplot(gh[j], sharex=fig.axes[-1] if j else None)

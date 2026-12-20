@@ -17,17 +17,17 @@ def draw(ses, sweep):
                                                                        top=0.94, bottom=0.11))
     mu = ses['all']['mu_on']
     band = mu.mean() + np.array([-2, 2]) * mu.std(ddof=1) / np.sqrt(len(mu))       # the fitted decoder, mean +- 2 SEM
-    for k, (a, (dk, mk, name, state)) in enumerate(zip(axs.ravel(), PANELS)):
+    for k, (a, (key, name, state)) in enumerate(zip(axs.ravel(), PANELS)):
         a.axvspan(*band, color=LIGHT, lw=0, zorder=0)
         a.text(np.sqrt(band[0] * band[1]), 0.98, 'Fitted', transform=a.get_xaxis_transform(), rotation=90, ha='center',
                va='top', fontsize=7)
         for lab, d in ses.items():                                                 # one dot per session and population
-            a.scatter(d['mu_on'], d[dk], s=14, marker=MARKERS[readout.SETS[lab][0]][0], lw=0.4, alpha=0.85,
+            a.scatter(d['mu_on'], d[key], s=14, marker=MARKERS[readout.SETS[lab][0]][0], lw=0.4, alpha=0.85,
                       facecolor=C_ON if state == 'on' else C_OFF, edgecolor=INK, zorder=2)
-        a.plot(sweep.mu_on, sweep[mk], color=INK, lw=1.2, zorder=3)
+        a.plot(sweep.mu_on, sweep[key], color=INK, lw=1.2, zorder=3)
         a.set_xscale('log'); a.set_xlim(0.8, 8); a.set_xticks([1, 2, 4, 8], ['1', '2', '4', '8']); a.minorticks_off()
-        a.set_ylim(0, 1 if 'frac' in dk else 8 if 'per_trial' in dk else 300)
-        if 'frac' in dk:
+        a.set_ylim(0, 1 if 'frac' in key else 8 if key[:2] == 'n_' else 300)
+        if 'frac' in key:
             a.set_yticks([0, 0.5, 1], ['0', '', '1'])
         a.set_ylabel(name)
         letter(a, 'abcdef'[k], x=-0.38, y=1.02)

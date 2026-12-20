@@ -24,13 +24,15 @@ Simulated with Brian 2 (Stimberg et al. 2019), exponential Euler at dt (the Mg2+
 all-to-all sums are set at every step by a network operation (the E->E sum as a circular convolution by FFT, as in
 the Brian 2 implementation of this model in neurodynex3.working_memory_network); the trials of a batch are simulated
 side by side in one network.
-Units in P: ms, mV, nS, pF, pA, Hz. Parameter sources: PARAMETERS.md.
+Units in P: ms, mV, nS, pF, pA, Hz.
 """
 import brian2 as b2
 import numpy as np
 from joblib import Parallel, delayed
 from brian2 import Hz, ms, mV, nS, pA, pF
 from scipy import stats
+
+from .ratemodel import smooth_ramps
 
 b2.prefs.codegen.target = 'cython'
 b2.BrianLogger.log_level_error()
@@ -98,9 +100,7 @@ def dips(n_tr, T, p, rng, t_free):
                 length = t + d - a
                 m[k, int(a / dt):int(min(T, a + length) / dt)] = 1 - p['dip_depth']
             t += d + rng.exponential(1000 / p['dip_rate'])
-    w = int(round(p['ramp'] / dt))
-    pad = np.c_[np.ones((n_tr, w)), m, np.ones((n_tr, w))]
-    return np.array([np.convolve(r, np.ones(w) / w, mode='same') for r in pad])[:, w:-w]
+    return smooth_ramps(m, int(round(p['ramp'] / dt)))
 
 
 def overshoot(m, A, a):

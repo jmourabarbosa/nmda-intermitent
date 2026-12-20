@@ -6,9 +6,9 @@ from .style import GREY, INK, LIGHT, letter, limits, plain_log
 
 SETS = list(readout.SETS)
 FIT = SETS.index('all')
-PANELS = (('off_per_trial', 'n_off', 'Off states per trial', 'off'), ('off_median_ms', 'off_median', 'Off length, median (ms)', 'off'),
-          ('frac_off', 'frac_off', 'Fraction of delay Off', 'off'), ('on_per_trial', 'n_on', 'On states per trial', 'on'),
-          ('on_median_ms', 'on_median', 'On length, median (ms)', 'on'), ('frac_on', 'frac_on', 'Fraction of delay On', 'on'))
+PANELS = (('n_off', 'Off states per trial', 'off'), ('off_median', 'Off length, median (ms)', 'off'),
+          ('frac_off', 'Fraction of delay Off', 'off'), ('n_on', 'On states per trial', 'on'),
+          ('on_median', 'On length, median (ms)', 'on'), ('frac_on', 'Fraction of delay On', 'on'))      # onoff.stats
 
 
 def panels(axs, ses, models, tops, span=(0.45, 0.45), fitted_dx=0.0, letter_y=1.02, mew=0):
@@ -16,21 +16,21 @@ def panels(axs, ses, models, tops, span=(0.45, 0.45), fitted_dx=0.0, letter_y=1.
     width of the models (None: matplotlib's default)."""
     x = np.arange(len(SETS))
     jit = np.random.default_rng(0).uniform(-0.18, 0.18, 25)
-    for k, (a, (dk, mk, name, state)) in enumerate(zip(axs, PANELS)):
+    for k, (a, (key, name, state)) in enumerate(zip(axs, PANELS)):
         a.axvspan(FIT - span[0], FIT + span[1], color=LIGHT, lw=0, zorder=0)
         for i, lab in enumerate(SETS):
-            v = ses[lab][dk]
+            v = ses[lab][key]
             a.plot(i + jit[:len(v)], v, '.', ms=2.5, color=GREY, alpha=0.5, mew=0, zorder=1)
-        v = [ses[lab][dk] for lab in SETS]
+        v = [ses[lab][key] for lab in SETS]
         a.errorbar(x, [s.mean() for s in v], yerr=[2 * s.std(ddof=1) / np.sqrt(len(s)) for s in v], fmt='o', ms=3,
                    color=INK, elinewidth=0.6, capsize=0, zorder=3)
         for st, marker, dx, col in models:
-            a.plot(x + dx, st.loc[SETS, mk].values, marker, ms=3, color=col[state] if isinstance(col, dict) else col, mew=mew, zorder=2)
+            a.plot(x + dx, st.loc[SETS, key].values, marker, ms=3, color=col[state] if isinstance(col, dict) else col, mew=mew, zorder=2)
         a.axvline(2.5, color=GREY, ls=(0, (3, 2)), lw=0.5); a.axvline(5.5, color=GREY, ls=(0, (3, 2)), lw=0.5)
         a.set_xlim(-0.6, len(SETS) - 0.4)
         a.set_xticks(x); a.set_xticklabels(SETS, rotation=60, ha='right', rotation_mode='anchor', fontsize=7)
         if tops[k]:                       # the paper's limit, widened if the data or a model exceed it
-            values = np.r_[np.concatenate(v), np.concatenate([st.loc[SETS, mk].values for st, *_ in models])]
+            values = np.r_[np.concatenate(v), np.concatenate([st.loc[SETS, key].values for st, *_ in models])]
             limits(a, 'y', 0, tops[k], values, *(([0, 0.5, 1], ['0', '', '1']) if tops[k] == 1 else ()))
         else:
             a.set_ylim(0, np.ceil(a.get_ylim()[1]))

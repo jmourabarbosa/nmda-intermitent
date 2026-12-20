@@ -3,14 +3,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from nmdaint import onoff
-from .style import C_NET, C_OFF, C_ON, GREY, INK, LIGHT, letter, limits
-
-
-
-def shade(ax, t, state, step):
-    for lab, c in ((1, C_ON), (-1, C_OFF)):
-        for a, b in onoff.runs(state == lab):
-            ax.axvspan(t[a] - step / 2, t[b - 1] + step / 2, color=c, alpha=0.15, lw=0)
+from .style import C_NET, C_OFF, C_ON, GREY, INK, LIGHT, length_fractions, letter, limits, shade
 
 
 def cue_colour(deg):
@@ -78,9 +71,9 @@ def pca_panels(fig, planes, procrustes):
 
 def draw(tr, lengths, tuning, planes, procrustes):
     """tr: the example trial (spike_t, spike_cell over n_e cells, t1, m_eff, tz, z, state; quiet: ms of delay without
-    dips, cue_dur: ms); lengths: onoff.stats of the sessions'
-    all-units read-out (h_on, h_off, n_on, n_off); tuning: spiking_readout.tuning; planes, procrustes: {'data',
-    'network'}: population.ring_and_centroids tables and Procrustes tables (session, period, space, normalised)."""
+    dips, cue_dur: ms); lengths: onoff.stats of the sessions' all-units read-out (h_on, h_off, n_on, n_off); tuning:
+    spiking_readout.tuning; planes, procrustes: {'data', 'network'}: population.ring_and_centroids tables and
+    Procrustes tables (session, period, space, normalised)."""
     fig = plt.figure(figsize=(7.2, 3.4))
     gs = fig.add_gridspec(3, 1, height_ratios=[2.0, 0.35, 1.6], hspace=0.22, left=0.075, right=0.37, top=0.86, bottom=0.14)
     gb = fig.add_gridspec(2, 1, hspace=0.4, left=0.48, right=0.6, top=0.86, bottom=0.14)
@@ -111,7 +104,7 @@ def draw(tr, lengths, tuning, planes, procrustes):
     m.text(-0.01, 0.5, 'Attention\nsignal', transform=m.transAxes, ha='right', va='center', fontsize=7.5)
     # a, bottom: all-units decoder z with On/Off states
     tz, z = tr['tz'], tr['z']
-    shade(d, tz, tr['state'], 10)
+    shade(d, tz, tr['state'])
     d.plot(tz, z, color=INK)
     for y, c, txt in ((0, GREY, ''), (onoff.ON_Z, C_ON, 'P < 0.05'), (onoff.OFF_Z, C_OFF, 'P > 0.20')):
         d.axhline(y, color=c, ls=(0, (3, 2)), lw=0.6)
@@ -125,13 +118,11 @@ def draw(tr, lengths, tuning, planes, procrustes):
     for ax in (a, m):
         ax.tick_params(labelbottom=False)
     # b: Off and On lengths of the all-units decoder
-    hl = lengths
     for j, (name, col) in enumerate((('off', C_OFF), ('on', C_ON))):
         h = fig.add_subplot(gb[j])
-        cnt = hl[f'h_{name}'].astype(float)
-        frac = (cnt[:30][0::2] + cnt[:30][1::2]) / cnt.sum()          # 40 ms bins; states >= 600 ms not shown
+        frac = length_fractions(lengths[f'h_{name}'])
         h.bar(np.arange(0, 600, 40), frac, width=40, align='edge', color=col, ec='white', lw=0.4)
-        h.text(0.97, 0.8, f"{float(hl[f'n_{name}']):.1f}/trial", transform=h.transAxes, ha='right', va='top', color=col, fontsize=6.5)
+        h.text(0.97, 0.8, f"{float(lengths[f'n_{name}']):.1f}/trial", transform=h.transAxes, ha='right', va='top', color=col, fontsize=6.5)
         h.text(0.97, 0.97, f'{name.capitalize()} states', transform=h.transAxes, ha='right', va='top', color=col, fontsize=7.5)
         h.set_xlim(0, 600); h.set_xticks([0, 300, 600])
         limits(h, 'y', 0, 0.4, frac, [0, 0.2, 0.4], ['0', '', '0.4'])
@@ -143,9 +134,8 @@ def draw(tr, lengths, tuning, planes, procrustes):
             h.set_xlabel('State length (ms)')
     # c: cross-validated tuning in On and Off states (mean +- s.e.m. over cells)
     c = fig.add_subplot(gc[0])
-    tun = tuning
     x = np.arange(-4, 5) * 45
-    curves = {name: tun[name][:, [(k + 4) % 8 for k in range(9)]] for name in ('on', 'off')}   # offsets -180 ... 180 deg
+    curves = {name: tuning[name][:, [(k + 4) % 8 for k in range(9)]] for name in ('on', 'off')}   # offsets -180 ... 180 deg
     for name, col in (('on', C_ON), ('off', C_OFF)):
         v = curves[name]
         c.errorbar(x, v.mean(0), yerr=v.std(0) / np.sqrt(len(v)), color=col, marker='o', ms=2.5, lw=0.9, capsize=0)

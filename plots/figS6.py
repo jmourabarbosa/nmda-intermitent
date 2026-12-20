@@ -9,7 +9,7 @@ TITLES = {'frac_off': 'Total Off time', 'longest_off': 'Longest Off period'}
 
 
 def draw(fits, glmm, weights):
-    """fits: {'frac_off', 'longest_off': behaviour.fit_tau with 'bin_ms' and 'p_correct_model'}; glmm, weights:
+    """fits: {'frac_off', 'longest_off': behaviour.fit_tau}; glmm, weights:
     behaviour.glmm with the longest Off period in place of the total Off time."""
     FW, FH, W, H = 7.2, 3.5, 1.5, 1.05
     fig = plt.figure(figsize=(FW, FH))

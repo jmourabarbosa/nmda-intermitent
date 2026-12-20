@@ -4,18 +4,17 @@ The fitted rate model is simulated for two cue locations A and B (the pools swap
 synthetic neurons: a fraction F_TUNED follows pool A or pool B (half each), the others are untuned;
     rate_i(t) = g_trial (b_i + k a_i r_pool(t) / 50 Hz),  b_i lognormal (median 5 Hz), a_i ~ U(0.5, 1.5),
 g_trial ~ N(1, GAIN_SD) shared by all neurons of a trial; Poisson spikes at 1 ms. The spikes go through the
-recordings' pipeline (100 ms windows, z-scored rates, decoder.ridge_logistic_loo, 30 label
-shuffles, onoff.read), and, on the same trials, through the model read-out
-with its gain calibrated to the pipeline's mu_on and its noise share rho set to the pipeline's pre-cue z
-autocorrelation at 200 ms. Three tuning strengths k, chosen so that the pipeline's mu_on is near the data's
-random-20, all-unit and top-20 decoders. Reference: the pipeline rerun on new spikes from the same rates.
+recordings' pipeline (100 ms windows, z-scored rates, decoder.confidence with 30 label shuffles, onoff.read), and,
+on the same trials, through the model read-out with its gain calibrated to the pipeline's mu_on and its noise share
+rho set to the pipeline's pre-cue z autocorrelation at 200 ms. Three tuning strengths k, chosen so that the
+pipeline's mu_on is near the data's random-20, all-unit and top-20 decoders. Reference: the pipeline rerun on new
+spikes from the same rates.
 penalty_sweep decodes the spikes of a session at several L2 penalties and calibrates the read-out on each (Fig. S5).
 """
 import copy
 
 import numpy as np
 import pandas as pd
-from scipy.special import expit
 
 from . import decoder, onoff, ratemodel, readout
 from .onoff import STEP, WIN
@@ -62,22 +61,24 @@ class Session:
             lam = g[i] * (self.b[None] + self.amp[None] * drive) / 1000.0
             counts[i] = r.poisson(lam[:self.n_b * STEP].reshape(self.n_b, STEP, N_UNITS).sum(1))
         Z = decoder.zscore((onoff.window_sum(counts, self.w) / (WIN / 1000.0))[:, self.keep])
-        return Z, np.stack([self.y] + [r.permutation(self.y) for _ in range(decoder.N_SHUFF)])
+        return Z, decoder.shuffled_labels(self.y, r)
 
     def decode(self, Z, Y, lam=decoder.LAM):
         """z and On/Off states of the spikes, decoded as the recordings with L2 penalty lam."""
-        p = expit(decoder.ridge_logistic_loo(Z.transpose(1, 0, 2), Y, lam)[0])
-        conf = np.where(self.y[None, None] == 1, p, 1 - p).transpose(0, 2, 1)
-        z, st = onoff.read(conf, self.sw)
+        z, st = onoff.read(decoder.confidence(Z, Y, lam), self.sw)
         return z, st[:, self.sw]
 
     def calibrate(self, z, r):
         """The model read-out calibrated on the decoder's z: noise share rho, decoding strength, gain c and noise."""
-        x = z[:, self.tt < 0] - z[:, self.tt < 0].mean()
-        rho = float(np.clip((x[:, :-20] * x[:, 20:]).mean() / (x * x).mean(), 0, 0.9))
+        rho = float(np.clip(readout.autocorrelation(z[:, self.tt < 0], [readout.RHO_LAG // STEP])[0], 0, 0.9))
         mu = onoff.mu_on(z[:, self.delay], r)
         eta = readout.shuffles(self.dw.shape, rho, r)
         return rho, mu, readout.gain_for(mu, readout.gain_curve(self.dw, eta, self.delay, r, GRID), GRID), eta
+
+
+def jobs(levels=LEVELS, n_sessions=N_SESSIONS):
+    """(level, tuning strength k, seed) of the synthetic sessions: n_sessions per level."""
+    return [(lev, k, 1000 * i + j) for i, (lev, k) in enumerate(levels.items()) for j in range(n_sessions)]
 
 
 def session(k, seed):

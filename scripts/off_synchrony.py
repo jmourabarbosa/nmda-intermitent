@@ -7,7 +7,6 @@ Writes results/recordings/off_synchrony.csv.
 usage: python scripts/off_synchrony.py [--jobs 4]
 """
 import argparse
-import glob
 import os
 
 import numpy as np
@@ -33,8 +32,7 @@ def run_session(path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--jobs', type=int, default=4)
-    files = sorted(glob.glob(os.path.join(paths.DATA, '*.mat')), key=lambda f: -os.path.getsize(f))
-    rows = Parallel(n_jobs=ap.parse_args().jobs, verbose=5)(delayed(run_session)(f) for f in files)
+    rows = Parallel(n_jobs=ap.parse_args().jobs, verbose=5)(delayed(run_session)(f) for f in REC.files())
     pd.DataFrame(rows).sort_values('session').to_csv(paths.results('recordings', 'off_synchrony.csv'), index=False)
 
 

@@ -14,7 +14,7 @@ def data(n=80, d=30, seed=0):
     rng = np.random.default_rng(seed)
     y = (np.arange(n) % 2).astype(float)
     X = rng.standard_normal((n, d)) + 0.5 * y[:, None] * rng.standard_normal(d)
-    return X, y, np.column_stack([X, np.full(n, decoder.C_INT)])
+    return X, y, decoder.add_intercept(X)
 
 
 def sklearn_decoder(lam):

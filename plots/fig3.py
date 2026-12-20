@@ -4,22 +4,21 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from nmdaint.behaviour import wilson
+from . import style
 from .style import C_FIT, C_STP, GREY, INK, limits
 
 DPI = 300
 STATS = {'frac_off': 'Total Off time', 'longest_off': 'Longest Off', 'n_off': '# Off states', 'end_off': 'Ends Off',
          'prev_error': 'Previous unrewarded'}
+XLIM_D, BIN_D = (115, 235), 5   # d: x axis and histogram bins (ms); samples outside are not drawn
 
 
 def letter(ax, txt, x=-0.3, y=1.04):
-    ax.text(x, y, txt, transform=ax.transAxes, fontsize=10, weight='bold', va='bottom')
+    style.letter(ax, txt, x, y)
 
 
 def stars(p):
     return '***' if p < 0.001 else '**' if p < 0.01 else '*' if p < 0.05 else 'n.s.'
-
-
-XLIM_D, BIN_D = (115, 235), 5   # d: x axis and histogram bins (ms); samples outside are not drawn
 
 
 def weights_panel(a, glmm, weights):
@@ -43,7 +42,7 @@ def weights_panel(a, glmm, weights):
 
 def draw(single_dip, glmm, weights, tau):
     """single_dip: {model: (dip lengths, trials, memory held)}; glmm, weights: behaviour.glmm; tau:
-    behaviour.fit_tau with 'bin_ms' and 'p_correct_model'."""
+    behaviour.fit_tau."""
     plt.rcParams.update({'xtick.minor.size': 1.5})
     FW, FH, SIDE, BOT = 7.2, 1.95, 1.12, 0.48
     fig = plt.figure(figsize=(FW, FH))
