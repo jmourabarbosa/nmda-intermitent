@@ -285,7 +285,8 @@ def convert(doc, out_dir, bib, exclude=(), name='main'):
             doc_refs.append(p['plain']); continue
         m = re.match(r'(Supplementary )?Figure (\d+)\.\s*', p['plain'])
         if m and pending_img:
-            cap = re.sub(r'^\\textbf\{(Supplementary )?Figure \d+\.\s*', r'\\textbf{', p['tex'])
+            cap = re.sub(r'^\\textbf\{((?:Supplementary )?Figure )\}\\textbf\{(\d+)\}\\textbf\{\.\s*', r'\\textbf{\1\2. ', p['tex'])  # title split into bold runs
+            cap = re.sub(r'^\\textbf\{(Supplementary )?Figure \d+\.\s*', r'\\textbf{', cap)
             cap = re.sub(r'^(Supplementary )?Figure \d+\.\s*', '', cap)
             cap = figrefs(bold_panels(cite(cap, idx, used)))
             lab = 'fig:%s%s' % ('S' if m.group(1) else '', m.group(2))
