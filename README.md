@@ -68,5 +68,4 @@ python scripts/spiking.py           # network simulations, ~3 h on 4 cores
 python scripts/fit.py               # refits of both models, ~2 h on 4 cores (the figures use the published fits)
 ```
 
-The notebooks only need `results/`, which is committed. `BUGS.md` lists the paper statements the repository cannot reproduce
-and the checks against the original code and against the libraries now used.
+The notebooks only need `results/`, which is committed.
