@@ -1,4 +1,4 @@
-"""On/Off statistics of the seven decoded populations, data vs models (layout of Supplementary Figs. 2-4)."""
+"""On/Off statistics of the seven decoded populations, data vs models (layout of Supplementary Figs. 3-5)."""
 import numpy as np
 
 from nmdaint import readout

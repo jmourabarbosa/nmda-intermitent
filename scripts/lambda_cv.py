@@ -1,7 +1,7 @@
 """Leave-one-out accuracy of the all-units decoder (decoder.ridge_logistic_loo, true labels) at each L2 penalty of
 decoder.LAMS, at the delay time points every 50 ms, for each session and cue pair (about 2 min on 4 cores).
 
-results/recordings/lambda_cv.csv   accuracy per session, cue pair and penalty (Fig. S5a)
+results/recordings/lambda_cv.csv   accuracy per session, cue pair and penalty (Fig. S2f)
 
 usage: python scripts/lambda_cv.py [--jobs 4]
 """

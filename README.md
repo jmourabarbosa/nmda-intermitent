@@ -43,10 +43,10 @@ per trial), `on_mean`, `on_median`, `off_mean`, `off_median` (lengths, ms), `fra
 | 2 | `fig2.ipynb` | rate model read out at varying gain (2 min) | the data's On/Off statistics |
 | 3 | `fig3.ipynb` | single-dip test, mixed model, tau fit (2 min) | per-trial statistics; tau sweep (optional rerun) |
 | 4 | `fig4.ipynb` | network read-out, tuning, PCA, Procrustes (20 min) | network spike counts; the data's Procrustes and PCA plane |
-| S1 | `figS1.ipynb` | read-out, calibration, synthetic validation (3 min) | the data's pre-cue z autocorrelation and one session's delay z |
-| S2 | `figS2.ipynb` | rate model, read-out of 7 populations (30 s); optional: data decoder on one session | the data's On/Off statistics |
-| S3, S4 | `figS3.ipynb`, `figS4.ipynb` | control without dips, STP model (1-3 min) | the data's On/Off statistics |
-| S5 | `figS5.ipynb` | synthetic sessions decoded at nine L2 penalties (12 min) | the decoder's accuracy at each penalty |
+| S1 | `figS1.ipynb` | read-out and its calibration (1 min) | the data's pre-cue z autocorrelation and one session's delay z |
+| S2 | `figS2.ipynb` | synthetic validation of the read-out; synthetic sessions decoded at nine L2 penalties (15 min) | the decoder's accuracy at each penalty |
+| S3 | `figS3.ipynb` | rate model, read-out of 7 populations (30 s); optional: data decoder on one session | the data's On/Off statistics |
+| S4, S5 | `figS4.ipynb`, `figS5.ipynb` | control without dips, STP model (1-3 min) | the data's On/Off statistics |
 | S6 | `figS6.ipynb` | mixed model and tau fit with the longest Off period (1 min) | per-trial statistics; tau sweep |
 
 ## Running
