@@ -25,7 +25,7 @@ FIXED = dict(r_max=150.0, kappa=0.06, w_a=0.0141, beta=0.02, w_I=0.04, w_EI=0.5,
              U=0.3, tau_N=150.0, tau_f=1500.0)       # slow time constants: NMDA gating, facilitation
 # fitted to the On/Off statistics of the all-units read-out (fit.py)
 FIT = dict(nmda=dict(w_s=1.322, dip_rate=9.466, dip_mean=100.7, dip_shape=8.799, dip_depth=0.6505, sigma=0.009372),
-           stp=dict(w_s=0.7181, dip_rate=4.655, dip_mean=242.3, dip_shape=0.763, dip_depth=0.3542, sigma=0.009444))
+           stp=dict(w_s=0.8586, dip_rate=4.933, dip_mean=186.2, dip_shape=0.7177, dip_depth=0.6782, sigma=0.01056))
 _KEYS = ('r_max', 'kappa', 'w_a', 'beta', 'w_I', 'w_EI', 'w_ff', 'tau_ff', 'I_0', 'tau_r', 'tau_I', 'cue_amp', 'dt',
          'w_s', 'sigma')
 

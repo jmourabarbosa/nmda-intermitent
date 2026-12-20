@@ -1,8 +1,11 @@
-"""On and Off states (Panichello et al. 2024), shared by the recordings, the rate model and the spiking network.
+"""On and Off states (Panichello et al. 2024), shared by the recordings and the rate model; the spiking network
+uses the same labels with a pooled null (pooled_threshold, spiking_readout).
 
-A decoding z score (confidence of the decoder for the cued location, in standard deviations of a label-shuffle
-null) is labelled trial by trial, at 10 ms steps:
-    On   runs of z > 1.96 whose summed z (cluster mass) exceeds a threshold taken from the null;
+Each trial has a confidence trace of the decoder for the cued location with the true labels and with N_SHUFF label
+shuffles (in the models, traces that stand for them). The z score of the trial is its true trace against its own
+shuffles at each time point (decoder_z), and it is labelled at 10 ms steps:
+    On   runs of z > 1.96 whose summed z (cluster mass) exceeds the trial's threshold, the 95th percentile of the
+         largest cluster mass of each of its shuffles (null_threshold);
     Off  runs of z < 0.8416 (P > 0.20) lasting at least 5 time points (50 ms).
 States are labelled 0-1,400 ms after cue onset; fractions of time On/Off are taken over the delay, 500-1,400 ms.
 The decoding strength mu_on is the upper mean of a two-component Gaussian mixture fitted to the delay z values.
@@ -33,14 +36,46 @@ def runs(mask):
     return list(zip(np.where(a == 1)[0], np.where(a == -1)[0]))
 
 
+def decoder_z(C):
+    """C: confidences (1 + n_shuff, trials, times), row 0 with the true labels: z of row 0 against the shuffles of
+    the same trial and time point."""
+    C = C - 0.5                    # z is shift-invariant; centring avoids cancellation when C ~ 0.5
+    return (C[0] - C[1:].mean(0)) / np.maximum(C[1:].std(0, ddof=1), 1e-300)
+
+
+def null_threshold(C):
+    """On threshold of each trial (as the authors' clusterMassOneSampZ.m): each shuffle row of the confidences C
+    (1 + n_shuff, trials, times) is z-scored against the other rows of its trial; the threshold is the 95th percentile,
+    over the shuffles, of the largest cluster mass (summed z of a run of z > 1.96) of each."""
+    C = C - 0.5
+    S = C.shape[0]
+    tot, tot2 = C.sum(0), (C ** 2).sum(0)
+    m = (tot - C[1:]) / (S - 1)
+    z = (C[1:] - m) / np.sqrt(np.maximum(((tot2 - C[1:] ** 2) - (S - 1) * m ** 2) / (S - 2), 1e-300))
+    mass = largest = np.zeros(z.shape[:-1])
+    for t in range(z.shape[-1]):
+        mass = np.where(z[..., t] > ON_Z, mass + z[..., t], 0.0)
+        largest = np.maximum(largest, mass)
+    return np.percentile(largest, 95, axis=0)
+
+
+def pooled_threshold(z_null, valid=None):
+    """One On threshold for all trials: 95th percentile of the masses of all runs of z > 1.96 in null z traces
+    (rows), within `valid`."""
+    valid = np.ones(z_null.shape[-1], bool) if valid is None else valid
+    masses = [row[a:b].sum() for row in z_null.reshape(-1, z_null.shape[-1]) for a, b in runs((row > ON_Z) & valid)]
+    return float(np.percentile(masses, 95)) if masses else np.inf
+
+
 def label(z, thr, valid=None):
-    """States of each trial (row of z): +1 On, -1 Off, 0 neither. thr: On cluster-mass threshold; valid: time points
-    that can be labelled (default all)."""
+    """States of each trial (row of z): +1 On, -1 Off, 0 neither. thr: On cluster-mass threshold, of each trial or
+    one for all; valid: time points that can be labelled (default all)."""
     valid = np.ones(z.shape[-1], bool) if valid is None else valid
+    thr = np.broadcast_to(thr, len(z))
     state = np.zeros(z.shape, int)
     for k, row in enumerate(z):
         for a, b in runs((row > ON_Z) & valid):
-            if row[a:b].sum() > thr:
+            if row[a:b].sum() > thr[k]:
                 state[k, a:b] = 1
         for a, b in runs((row < OFF_Z) & valid):
             if b - a >= MIN_OFF:
@@ -48,11 +83,12 @@ def label(z, thr, valid=None):
     return state
 
 
-def null_threshold(z_null, valid=None):
-    """95th percentile of the masses of all runs of z > 1.96 in null z traces (rows), within `valid`."""
-    valid = np.ones(z_null.shape[-1], bool) if valid is None else valid
-    masses = [row[a:b].sum() for row in z_null.reshape(-1, z_null.shape[-1]) for a, b in runs((row > ON_Z) & valid)]
-    return float(np.percentile(masses, 95)) if masses else np.inf
+def read(C, valid=None):
+    """z (trials, times) of the confidences C (1 + n_shuff, trials, times) and its On/Off states, labelled within
+    `valid` (default all time points) with each trial's own threshold."""
+    z = decoder_z(C)
+    valid = np.ones(z.shape[-1], bool) if valid is None else valid
+    return z, label(z, null_threshold(C[..., valid]), valid)
 
 
 def stats(state, delay):

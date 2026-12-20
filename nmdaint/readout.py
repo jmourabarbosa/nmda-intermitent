@@ -1,13 +1,15 @@
 """Read-out of the rate model like the recordings.
 
-The decoder's z score is modelled as z(t) = c dr(t) + eta(t):
+The decoder's confidence trace of a trial is modelled as x(t) = c dr(t) + eta(t), and the traces of its N_SHUFF label
+shuffles as noise eta alone (traces):
   dr    cued minus uncued pool rate in 100 ms windows every 10 ms, as the recordings' rates;
   c     read-out gain, not fitted: for each decoded population it is set so that the model's decoding strength
         (onoff.mu_on of the delay z) equals the data's mean over sessions; reference() calibrates the gains that
         every analysis of the fitted models uses;
   eta   unit-variance noise with the autocorrelation of overlapping 100 ms windows plus a constant per-trial offset
         holding a share RHO of the variance, per decoded population (its pre-cue z autocorrelation at 200 ms).
-States are labelled as in the recordings (onoff.label); the On threshold comes from pure noise eta.
+The z score, the On threshold of each trial and the states then come from these traces as in the recordings
+(onoff.read).
 
 The seven decoded populations: the 5, 20 and 50 most cue-selective neurons, 5, 20 and 50 random neurons, and all
 neurons. The model is fitted to 'all' only (fit.py); the others are predictions.
@@ -18,6 +20,7 @@ import numpy as np
 import pandas as pd
 
 from . import onoff, paths, ratemodel
+from .decoder import N_SHUFF
 from .onoff import STEP, WIN
 
 SETS = {'top 5': ('top', 5), 'top 20': ('top', 20), 'top 50': ('top', 50), 'rand 5': ('random', 5),
@@ -79,14 +82,20 @@ def noise(shape, rho, rng):
     return np.sqrt(1 - rho) * eps + np.sqrt(rho) * rng.standard_normal((shape[0], 1))
 
 
-def null_threshold(shape, rho, rng, n_rep=3):
-    """On threshold: 95th percentile of the cluster masses of pure noise eta."""
-    return onoff.null_threshold(np.concatenate([noise(shape, rho, rng) for _ in range(n_rep)]))
+def shuffles(shape, rho, rng):
+    """Noise of the trials (row 0) and of their N_SHUFF label shuffles: (1 + N_SHUFF, trials, times)."""
+    return np.stack([noise(shape, rho, rng) for _ in range(N_SHUFF + 1)])
+
+
+def traces(x, eta):
+    """The model's confidence traces (1 + N_SHUFF, trials, times): the signal x = c dr plus noise, and the shuffles;
+    eta: shuffles()."""
+    return np.concatenate([(x + eta[0])[None], eta[1:]])
 
 
 def gain_curve(dw, eta, delay, rng, grid=GAIN_GRID):
-    """mu_on of the delay z = c dw + eta for each gain c of the grid (made non-decreasing)."""
-    return np.maximum.accumulate([onoff.mu_on((c * dw + eta)[:, delay], rng) for c in grid])
+    """mu_on of the delay z of the gain c, for each c of the grid (made non-decreasing); eta: shuffles()."""
+    return np.maximum.accumulate([onoff.mu_on(onoff.decoder_z(traces(c * dw, eta))[:, delay], rng) for c in grid])
 
 
 def gain_for(target, mus, grid=GAIN_GRID):
@@ -103,20 +112,12 @@ def evaluate(p, ses, n_trials=1056, seed=0, sets=tuple(SETS), sim=None, gains=No
     rng = np.random.default_rng(seed * 100 + 2)
     valid, delay = onoff.windows(tz)
     out = dict(mem=float(ratemodel.memory_correct(sim).mean()), sim=sim, tz=tz, sets={})
-    cache = {}
-    # the 20-unit and all-units populations draw first: their noise stays the one drawn when every top and every
-    # random population used the 20-unit rho
-    for lab in sorted(sets, key=lambda l: l not in ('top 20', 'rand 20', 'all')):
-        rho = rho_from_data()[lab]
-        if rho not in cache:                  # populations with the same rho share the noise draw
-            eta = noise(dw.shape, rho, rng)
-            mus = gain_curve(dw, eta, delay, rng) if gains is None else None
-            cache[rho] = eta, mus, null_threshold(dw.shape, rho, rng)
     for lab in sets:
-        eta, mus, thr = cache[rho_from_data()[lab]]
+        eta = shuffles(dw.shape, rho_from_data()[lab], rng)
+        mus = gain_curve(dw, eta, delay, rng) if gains is None else None
         c = gain_for(ses[lab]['mu_on'].mean(), mus) if gains is None else gains[lab]
-        state = onoff.label(c * dw + eta, thr, valid)
-        out['sets'][lab] = dict(gain=c, mus=mus, z=c * dw + eta, state=state, **onoff.stats(state, delay))
+        z, state = onoff.read(traces(c * dw, eta), valid)
+        out['sets'][lab] = dict(gain=c, mus=mus, z=z, state=state, **onoff.stats(state, delay))
     return out
 
 
@@ -132,11 +133,11 @@ def gain_sweep(out, rho, factors, seed=0):
     dw, tz = rate_diff(out['sim'])
     rng = np.random.default_rng(seed)
     valid, delay = onoff.windows(tz)
-    eta, thr = noise(dw.shape, rho, rng), null_threshold(dw.shape, rho, rng)
+    eta = shuffles(dw.shape, rho, rng)
     rows = []
     for f in factors:
-        z = f * out['sets']['all']['gain'] * dw + eta
-        st = onoff.stats(onoff.label(z, thr, valid), delay)
+        z, state = onoff.read(traces(f * out['sets']['all']['gain'] * dw, eta), valid)
+        st = onoff.stats(state, delay)
         rows.append(dict(factor=f, mu_on=onoff.mu_on(z[:, delay], rng), **{k: v for k, v in st.items() if k[:2] != 'h_'}))
     return pd.DataFrame(rows)
 

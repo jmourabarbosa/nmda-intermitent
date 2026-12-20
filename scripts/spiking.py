@@ -1,7 +1,7 @@
 """Simulations of the spiking network (Fig. 4, Brian 2), stored so that the read-out can be redone in the notebook;
-about 1.5 h on 4 cores.
+about 3 h on 4 cores.
 
-results/spiking/sessions/session_<s>.npz   12 sessions of 480 trials (60 per cue; 1.5 s delay with dips from cue
+results/spiking/sessions/session_<s>.npz   25 sessions of 480 trials (60 per cue; 1.5 s delay with dips from cue
                                            onset): 10 ms spike counts of 330 recorded cells, cue, memory held
 results/spiking/sessions/long_session.npz  480 long trials: 1 s of delay with a constant common input, then 1 s
                                            with dips (Fig. 4a)
@@ -15,7 +15,7 @@ import numpy as np
 
 from nmdaint import paths, spiking as SP
 
-N_SESSIONS = 12
+N_SESSIONS = 25                    # as many as the recorded sessions
 LONG = dict(seed=50, quiet=1000.0, dips=1000.0, example_trial=27)   # the example: cue 180 deg, memory held, On
                                                                    # through the constant second, 2-5 Off states
 

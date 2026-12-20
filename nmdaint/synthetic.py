@@ -1,11 +1,11 @@
-"""Validation of the model read-out z = c dr + eta on synthetic data.
+"""Validation of the model read-out (c dr + eta against noise shuffles) on synthetic data.
 
 The fitted rate model is simulated for two cue locations A and B (the pools swap roles); its pool rates drive 330
 synthetic neurons: a fraction F_TUNED follows pool A or pool B (half each), the others are untuned;
     rate_i(t) = g_trial (b_i + k a_i r_pool(t) / 50 Hz),  b_i lognormal (median 5 Hz), a_i ~ U(0.5, 1.5),
 g_trial ~ N(1, GAIN_SD) shared by all neurons of a trial; Poisson spikes at 1 ms. The spikes go through the
 recordings' pipeline (100 ms windows, z-scored rates, decoder.ridge_logistic_loo, 30 label
-shuffles, recordings.decoder_z / null_threshold, On/Off labels), and, on the same trials, through the model read-out
+shuffles, onoff.read), and, on the same trials, through the model read-out
 with its gain calibrated to the pipeline's mu_on and its noise share rho set to the pipeline's pre-cue z
 autocorrelation at 200 ms. Three tuning strengths k, chosen so that the pipeline's mu_on is near the data's
 random-20, all-unit and top-20 decoders. Reference: the pipeline rerun on new spikes from the same rates.
@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 from scipy.special import expit
 
-from . import decoder, onoff, ratemodel, readout, recordings
+from . import decoder, onoff, ratemodel, readout
 from .onoff import STEP, WIN
 
 N_UNITS, F_TUNED, N_PER_CUE, GAIN_SD = 330, 0.3, 70, 0.1
@@ -68,17 +68,15 @@ class Session:
         """z and On/Off states of the spikes, decoded as the recordings with L2 penalty lam."""
         p = expit(decoder.ridge_logistic_loo(Z.transpose(1, 0, 2), Y, lam)[0])
         conf = np.where(self.y[None, None] == 1, p, 1 - p).transpose(0, 2, 1)
-        z = np.array([recordings.decoder_z(conf[:, i]) for i in range(len(self.y))])
-        st = np.array([onoff.label(z[i, self.sw][None], recordings.null_threshold(conf[:, i][:, self.sw]))[0]
-                       for i in range(len(self.y))])
-        return z, st
+        z, st = onoff.read(conf, self.sw)
+        return z, st[:, self.sw]
 
     def calibrate(self, z, r):
         """The model read-out calibrated on the decoder's z: noise share rho, decoding strength, gain c and noise."""
         x = z[:, self.tt < 0] - z[:, self.tt < 0].mean()
         rho = float(np.clip((x[:, :-20] * x[:, 20:]).mean() / (x * x).mean(), 0, 0.9))
         mu = onoff.mu_on(z[:, self.delay], r)
-        eta = readout.noise(self.dw.shape, rho, r)
+        eta = readout.shuffles(self.dw.shape, rho, r)
         return rho, mu, readout.gain_for(mu, readout.gain_curve(self.dw, eta, self.delay, r, GRID), GRID), eta
 
 
@@ -89,12 +87,11 @@ def session(k, seed):
     z_p, st_p = S.decode(*S.spikes(rng))
     z_p2, _ = S.decode(*S.spikes(np.random.default_rng(seed + 500)))
     rho, mu_pipe, c, eta = S.calibrate(z_p, rng)
-    z_s = c * S.dw + eta
-    st_s = onoff.label(z_s[:, S.sw], readout.null_threshold(S.dw.shape, rho, rng))
+    z_s, st_s = onoff.read(readout.traces(c * S.dw, eta), S.sw)
     corr = lambda a, b_: float(np.corrcoef(a[:, dsel].ravel(), b_[:, dsel].ravel())[0, 1])
     out = dict(seed=seed, k=k, rho=rho, mu_on_pipeline=mu_pipe, gain_c=c, corr_z_pipeline_repeat=corr(z_p, z_p2),
                corr_z_pipeline_vs_shortcut=corr(z_p, z_s))
-    for name, st in (('pipeline', st_p), ('shortcut', st_s)):
+    for name, st in (('pipeline', st_p), ('shortcut', st_s[:, S.sw])):
         st = onoff.stats(st, dsel[S.sw])
         out.update({f'{name}_{m}': float(st[m]) for m in ('n_off', 'n_on', 'frac_off')})
     example = dict(tt=S.tt, z_pipeline=z_p[0], z_shortcut=z_s[0], dip=S.dip[0])

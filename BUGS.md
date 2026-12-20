@@ -37,7 +37,9 @@ then moved to published libraries, each checked against the code it replaced (th
 | decoder | kept (batched Newton, approximate leave-one-out) | `tests/test_decoder.py`: same weights as scikit-learn's `LogisticRegression`, leave-one-out logits within 1e-4 of exact refits |
 
 Analyses that differ from the original on purpose:
-the decoder penalty is lambda = 1,000, the spiking network is decoded with the recordings' decoder instead of its
+the decoder penalty is lambda = 1,000, the rate model is read out with the recordings' rule (z of each trial
+against 30 noise traces in the place of its label shuffles and the trial's own On threshold, where the original
+pooled the shuffles of all trials; STP refitted, NMDA kept), the spiking network keeps the original pooled rule, the spiking network is decoded with the recordings' decoder instead of its
 quadratic approximation (which is no longer close to the full fit at this penalty), the share rho of the read-out noise is measured for each decoded
 population (the original used the 20-unit values for the 5- and 50-unit populations), the mixed model of errors
 (Fig. 3b) has other predictors, the tau sweep uses the gain of the
@@ -46,11 +48,12 @@ model does not load the memory with slower traces) and its bootstrap resamples s
 (10,000 resamples), Fig. 2 plots the
 statistics against decoding strength, and the errors of Fig. 3b-d are wrong-target responses only (829 of the 2,278
 unrewarded trials; the files with the stop condition of each trial show that 1,261 were fixation breaks, 175 target
-breaks and 13 stopped by the experimenter). With these errors tau_N is 148 ms (134-188), and ending
+breaks and 13 stopped by the experimenter). With these errors tau_N is 146 ms (133-186), and ending
 Off predicts errors only weakly once total Off time is in the model (beta 0.11 instead of 0.24 without it).
 
 ## C. Stated in the Methods instead of fixed
 
 The gain calibration leaves the model's decoding strength 1-5% below the
 data's (`readout.gain_curve`: running maximum over 10 gains), and the fit loss varies between simulation seeds
-(NMDA 9.0 +- 0.4, STP 9.9 +- 0.3 on all neurons; 69 +- 2 and 83 +- 2 summed over the populations; 10 seeds).
+(NMDA 3.3 +- 0.4, STP 4.7 +- 0.3 on all neurons; 37 +- 2 and 51 +- 2 summed over the populations; mean +- SD
+of 10 seeds).

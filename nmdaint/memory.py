@@ -29,14 +29,12 @@ def tau_sweep(p, tau, gain, n_trials=N_SWEEP):
     rng = np.random.default_rng(int(tau))
     p = {**p, 'tau_N': float(tau)}
     rho = readout.RHO['all']
-    frac, longest, held, thr = [], [], [], None
+    frac, longest, held = [], [], []
     for b in range(n_trials // BATCH):
         sim = ratemodel.simulate(p, BATCH, seed=90000 + b)
         dw, tz = readout.rate_diff(sim)
         valid, delay = onoff.windows(tz)
-        if thr is None:
-            thr = readout.null_threshold(dw.shape, rho, rng)
-        state = onoff.label(gain * dw + readout.noise(dw.shape, rho, rng), thr, valid)
+        state = onoff.read(readout.traces(gain * dw, readout.shuffles(dw.shape, rho, rng)), valid)[1]
         s = onoff.trial_stats(state, delay)
         frac.append(s['frac_off']); longest.append(s['longest_off'])
         held.append(ratemodel.memory_correct(sim))

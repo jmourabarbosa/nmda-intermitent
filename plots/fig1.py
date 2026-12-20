@@ -11,7 +11,8 @@ Z_INK = ('#7f7f7f', INK, '#bdbdbd')
 
 
 def draw(e, lengths, gains, quiet, cue_dur, r_max):
-    """e: the example trial (t, rc, ru, sc, su, m at 1 ms; tz, dw, eta, state of the read-out; gain); gains: {name:
+    """e: the example trial (t, rc, ru, sc, su, m at 1 ms; tz and, of the read-out, z = {name: z at that gain} and the
+    state at the calibrated gain); gains: {name:
     gain relative to the calibrated one}, the calibrated one (1) in the middle; lengths: {name: onoff.stats of all
     simulated trials read out at that gain}; quiet: ms of delay without dips; cue_dur: ms; r_max: rate ceiling (Hz)."""
     GAINS = [(k, f, k.capitalize()) for k, f in gains.items()]
@@ -51,16 +52,15 @@ def draw(e, lengths, gains, quiet, cue_dur, r_max):
     b.text(-0.01, 0.5, 'Attention\nsignal', transform=b.transAxes, ha='right', va='center', fontsize=7.5)
     # a, bottom: decoding z at three gains, same noise
     shade(d, tz, state)
-    for (_, f, _), c in zip(GAINS, Z_INK):
-        d.plot(tz, f * e['gain'] * e['dw'] + e['eta'], color=c, lw=0.9 if f == 1.0 else 0.7, zorder=3 if f == 1.0 else 2)
+    for (k, f, _), c in zip(GAINS, Z_INK):
+        d.plot(tz, e['z'][k], color=c, lw=0.9 if f == 1.0 else 0.7, zorder=3 if f == 1.0 else 2)
     for q, ((_, _, lab), c) in enumerate(zip(GAINS, Z_INK)):        # one row per gain, right of the panel
         d.text(1.005, 0.95 - 0.15 * q, lab + ' gain', transform=d.transAxes, color=c, fontsize=7.5, va='top')
     for y, c, txt, va in ((0, GREY, '', 'center'), (onoff.ON_Z, C_ON, 'P < 0.05', 'bottom'), (onoff.OFF_Z, C_OFF, 'P > 0.20', 'top')):
         d.axhline(y, color=c, ls=(0, (3, 2)), lw=0.6)
         d.text(1.005, y, txt, transform=d.get_yaxis_transform(), color=c, fontsize=7.5, va=va)   # labels above and below
-    z = e['gain'] * e['dw'] + e['eta']
-    top = max(gains.values()) * e['gain'] * e['dw'].max() + e['eta'].max() + 0.3
-    d.set_ylim(z.min() - 0.3, top)
+    top = max(z.max() for z in e['z'].values()) + 0.3
+    d.set_ylim(min(z.min() for z in e['z'].values()) - 0.3, top)
     d.set_yticks([0, 5, 10], ['0', '', '10']) if top < 15 else None
     d.set_ylabel('Decoding z')
     d.set_xlabel('Time from cue onset (ms)')

@@ -19,12 +19,12 @@ short-term-plasticity variant), and the spiking ring-attractor network.
 
 | module | what it does |
 |---|---|
-| `onoff.py` | On/Off states: labelling of a decoding z score, cluster-mass threshold from a null, state statistics, decoding strength (mu_on). Shared by data, rate model and spiking network. |
+| `onoff.py` | On/Off states: z score of a trial against its label shuffles, its cluster-mass threshold from the same shuffles, labelling, state statistics, decoding strength (mu_on). Shared by data and rate model; the spiking network uses one pooled threshold. |
 | `decoder.py` | decoders of the cued vs the opposite location: L2 logistic regression with approximate leave-one-out (recordings and spiking network) |
 | `recordings.py` | the recordings: rates, decoded populations (all, top k, random k units), decoder z and states, error trials |
 | `behaviour.py` | Off states and errors: logistic mixed model (GPBoost), NMDA time constant fitted to performance |
 | `ratemodel.py` | NMDA rate model and STP variant |
-| `readout.py` | reading the rate model out like the data (z = c dr + eta), fit loss |
+| `readout.py` | reading the rate model out like the data (trace c dr + eta against 30 noise traces in the place of the shuffles), fit loss |
 | `fit.py` | fit of the rate model by Bayesian adaptive direct search (PyBADS) |
 | `memory.py` | memory against time Off: single-dip test, tau_N sweep |
 | `spiking.py` | LIF ring-attractor network (Brian 2) |
@@ -61,7 +61,7 @@ python scripts/recordings.py        # decoders of the recordings, ~1.5-4 h on 4 
 python scripts/off_synchrony.py     # Off states of two halves of the units, ~6 min (needs the data)
 python scripts/lambda_cv.py         # decoder accuracy at each L2 penalty, ~2 min on 4 cores (needs the data)
 python scripts/tau_sweep.py         # ~20 min, after recordings
-python scripts/spiking.py           # network simulations, ~1.5 h on 4 cores
+python scripts/spiking.py           # network simulations, ~3 h on 4 cores
 python scripts/fit.py               # refits of both models, ~2 h on 4 cores (the figures use the published fits)
 ```
 

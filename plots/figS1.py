@@ -30,7 +30,7 @@ def hlabels(a, items, loc='upper right'):
 
 
 def draw(m, acf, data_z, syn, E, ses, rho, targets):
-    """m: the model read-out example (t, rc, ru, m, tz, dw, eta, state, gain, rho, delay_z, mu_on_model, grid,
+    """m: the model read-out example (t, rc, ru, m, tz, dw, eta, z, state, gain, rho, delay_z, mu_on_model, grid,
     mu_on_grid, mu_on_data, gains); acf: pre-cue z autocorrelation per session, set and lag; data_z: delay z of
     one session with its mixture fit (session, z, gmm_weights, gmm_means, gmm_sds, mu_on_mean); syn: one row per
     synthetic session (synthetic.session); E: a synthetic example trial; ses: readout.load_data()[0]; rho: read-out
@@ -62,11 +62,11 @@ def draw(m, acf, data_z, syn, E, ses, rho, targets):
     ax[2].set_ylabel('z units')
     hlabels(ax[2], [(rf'$c\cdot\Delta r$ ($c$ = {C0:.3f} per Hz)', INK), (rf'Noise $\eta$ ($\rho$ = {RHO})', GREY)])
     shade(ax[3], tz, m['state'])
-    ax[3].plot(tz, C0 * m['dw'] + m['eta'], color=INK, lw=0.8)
+    ax[3].plot(tz, m['z'], color=INK, lw=0.8)
     thresholds(ax[3])
     ax[3].set_ylabel('z')
     ax[3].set_xlabel('Time from cue onset (ms)')
-    hlabels(ax[3], [(r'$z = c\cdot\Delta r + \eta$', INK), ('On', C_ON), ('Off', C_OFF)])
+    hlabels(ax[3], [(r'$z$ of $c\cdot\Delta r + \eta$ against 30 noise traces', INK), ('On', C_ON), ('Off', C_OFF)])
     for a in ax[:3]:
         plt.setp(a.get_xticklabels(), visible=False)
     ax[0].set_xlim(-200, onoff.STATE_WIN[1])

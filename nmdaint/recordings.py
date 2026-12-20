@@ -9,8 +9,8 @@ Per session, correct trials:
   decoder   for each cue and its opposite cue (4 pairs) and each time point, decoder.ridge_logistic_loo
             (leave-one-trial-out), for the true labels and N_SHUFF label shuffles. Confidence = the
             probability given to the trial's true cue.
-  z         the true confidence against the shuffles at each time point (decoder_z); the On threshold of each trial
-            comes from its shuffles (null_threshold); states are labelled 0-1,400 ms (onoff.label).
+  z         the true confidence against the shuffles at each time point; the On threshold of each trial comes from
+            its shuffles; states are labelled 0-1,400 ms (onoff.read).
   unit sets all units; top k units (ranked by a one-way ANOVA of the delay rate across cues, computed on the other
             half of the trials, so that a trial never ranks its own units); random k units (N_RAND draws).
 Error trials are decoded with the decoders fitted on all correct trials of their cue pair (same shuffles), with
@@ -59,26 +59,6 @@ def rates(s, trials):
     t = s['t0'] + WIN / 2 + STEP * np.arange(R.shape[1])
     keep = (t >= T_RANGE[0]) & (t <= T_RANGE[1])
     return t[keep], R[:, keep]
-
-
-def decoder_z(C):
-    """C: (1 + n_shuff, T) confidences of one trial, row 0 with the true labels: z of row 0 against the shuffles."""
-    C = C - 0.5                    # z is shift-invariant; centring avoids cancellation when C ~ 0.5
-    return (C[0] - C[1:].mean(0)) / np.maximum(C[1:].std(0, ddof=1), 1e-300)
-
-
-def null_threshold(C):
-    """On threshold of one trial: 95th percentile over the shuffle rows of C of each row's largest cluster mass, with
-    the row z-scored against the other rows (as the authors' clusterMassOneSampZ.m)."""
-    C = C - 0.5
-    S = C.shape[0]
-    tot, tot2 = C.sum(0), (C ** 2).sum(0)
-    masses = []
-    for r in range(1, S):
-        m = (tot - C[r]) / (S - 1)
-        z = (C[r] - m) / np.sqrt(np.maximum(((tot2 - C[r] ** 2) - (S - 1) * m ** 2) / (S - 2), 1e-300))
-        masses.append(max([z[a:b].sum() for a, b in onoff.runs(z > onoff.ON_Z)], default=0.0))
-    return np.percentile(masses, 95)
 
 
 class Session:
@@ -158,10 +138,8 @@ class Session:
 
     def states(self, conf):
         """z (trials x times) and On/Off states (trials x labelled time points) of the confidences conf."""
-        z = np.array([decoder_z(conf[:, i]) for i in range(conf.shape[1])])
-        st = np.array([onoff.label(z[i, self.sw][None], null_threshold(conf[:, i][:, self.sw]))[0]
-                       for i in range(conf.shape[1])], np.int8)
-        return z, st
+        z, st = onoff.read(conf, self.sw)
+        return z, st[:, self.sw].astype(np.int8)
 
     def readout_row(self, key, conf, z, st):
         """On/Off statistics of one unit set (one row of the read-out table) and its state-length counts (20 ms bins
