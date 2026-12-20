@@ -9,7 +9,7 @@ on the same trials, through the model read-out with its gain calibrated to the p
 rho set to the pipeline's pre-cue z autocorrelation at 200 ms. Three tuning strengths k, chosen so that the
 pipeline's mu_on is near the data's random-20, all-unit and top-20 decoders. Reference: the pipeline rerun on new
 spikes from the same rates.
-penalty_sweep decodes the spikes of a session at several L2 penalties and calibrates the read-out on each (Fig. S5).
+penalty_sweep decodes the spikes of a session at several L2 penalties and calibrates the read-out on each (Fig. S2g).
 """
 import copy
 

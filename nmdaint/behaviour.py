@@ -10,8 +10,12 @@ with the statistics z-scored within each session (so only within-session variati
 monkey as fixed effects and uncorrelated random intercepts and slopes per session, fitted by maximum likelihood
 with the Laplace approximation (GPBoost; Sigrist 2023), as lme4::glmer does. The weight beta of a statistic is its
 effect on the log-odds of an error per within-session SD, the others held fixed. Tests: likelihood ratio (dropping
-the weight, keeping its random slope) and Wald. Session weights: weight + the session's random slope (conditional
-mode).
+the weight, keeping its random slope) and Wald. 95% confidence intervals: profile likelihood (the weights b whose
+likelihood-ratio statistic against the full model, with b held fixed and everything else refitted, is below the chi2
+95th percentile), so they agree with the likelihood-ratio tests; Wald intervals are kept for comparison (ci_*_wald).
+Every constrained fit is started both from GPBoost's default and from the full model's estimates and keeps the
+higher likelihood, as a random-slope variance can stick at zero from the second start. Session weights: weight + the
+session's random slope (conditional mode).
 
 fit_tau: the NMDA time constant fitted to the pooled performance against the fraction of the delay Off. Model:
 P(memory held | Off fraction) from simulations with each tau_N (memory.tau_sweep), in 10 bins of the Off
@@ -22,6 +26,7 @@ monkey. The longest Off period can take the place of the fraction of the delay O
 import gpboost as gpb
 import numpy as np
 import pandas as pd
+from scipy.optimize import brentq
 from scipy.stats import chi2, norm
 
 from .onoff import DELAY
@@ -32,13 +37,36 @@ GPB = dict(delta_rel_conv=1e-12, trace=False)     # optimiser tolerance: tight, 
 
 
 # ------------------------------------------------------------------------------------------------ mixed model
-def mixed_logit(X, Z, y, groups):
-    """Logistic mixed model y ~ Bernoulli(sigmoid(X beta + b0 + Z b)) with a random intercept b0 and uncorrelated
-    random slopes b per group, fitted with GPBoost (maximum Laplace likelihood)."""
+def mixed_logit(X, Z, y, groups, offset=None, init=None):
+    """Logistic mixed model y ~ Bernoulli(sigmoid(offset + X beta + b0 + Z b)) with a random intercept b0 and
+    uncorrelated random slopes b per group, fitted with GPBoost (maximum Laplace likelihood). init: (coefficients,
+    covariance parameters) to start from."""
     m = gpb.GPModel(group_data=groups, group_rand_coef_data=Z, ind_effect_group_rand_coef=[1] * Z.shape[1],
                     likelihood='bernoulli_logit', num_parallel_threads=1)    # one thread: reproducible optimiser path
-    m.fit(y=y, X=X, params=GPB)
+    params = GPB if init is None else {**GPB, 'init_coef': init[0], 'init_cov_pars': init[1]}
+    m.fit(y=y, X=X, params=params, offset=offset)
     return m
+
+
+def constrained_llf(X, Z, y, groups, k, b, init):
+    """Maximum log-likelihood with the weight of column k of X held at b (b = 0: the model without this weight),
+    the better of two starts: GPBoost's default and init (the full model's estimates without column k)."""
+    return max(-mixed_logit(np.delete(X, k, 1), Z, y, groups, offset=b * X[:, k], init=i).get_current_neg_log_likelihood()
+               for i in (None, init))
+
+
+def profile_ci(X, Z, y, groups, k, llf, beta, se, cov_pars, level=0.95):
+    """Profile-likelihood interval of the weight of column k: the two values of b, one on each side of the estimate,
+    where 2 (llf - constrained llf) reaches the chi2 quantile. Brackets widen by one Wald SE until they cross it."""
+    q, init = chi2.ppf(level, 1), (np.delete(beta, k), cov_pars)
+    lr = lambda b: 2 * (llf - constrained_llf(X, Z, y, groups, k, b, init)) - q
+    ends = []
+    for side in (-1, 1):
+        inner, outer = beta[k], beta[k] + side * 2 * se[k]
+        while lr(outer) < 0:
+            inner, outer = outer, outer + side * se[k]
+        ends.append(brentq(lr, *sorted((inner, outer)), xtol=1e-4))
+    return ends
 
 
 def zscore_within(d, cols):
@@ -73,16 +101,18 @@ def glmm(trials, stats=STATS):
     groups, sessions = pd.factorize(d.session, sort=True)
     m = mixed_logit(X, Z, y, groups)
     (beta, se), llf = m.get_coef(std_err=True).values, -m.get_current_neg_log_likelihood()
-    re_sd = np.sqrt(m.get_cov_pars().values.ravel())                        # intercept, then the slopes
+    cov_pars = m.get_cov_pars().values.ravel()
+    re_sd = np.sqrt(cov_pars)                                               # intercept, then the slopes
     re = m.predict_training_data_random_effects(predict_var=True).groupby(groups).first().values
     effects, sd = re[:, :1 + len(stats)], np.sqrt(re[:, 1 + len(stats):])   # conditional modes and SDs per session
     fixed, weights = [], []
     for k, s in enumerate(stats, start=1):
-        m0 = mixed_logit(np.delete(X, k, 1), Z, y, groups)                  # without this weight, same random slopes
-        b, lr = beta[k], 2 * (llf + m0.get_current_neg_log_likelihood())
-        fixed.append(dict(predictor=s, n_trials=len(d), n_error=int(y.sum()), beta=b, se=se[k], ci_lo=b - 1.96 * se[k],
-                          ci_hi=b + 1.96 * se[k], p_wald=2 * norm.sf(abs(b / se[k])), lr_stat=lr,
-                          p_lrt=chi2.sf(max(lr, 0), 1), re_sd_slope=re_sd[k]))
+        init = (np.delete(beta, k), cov_pars)
+        b, lr = beta[k], 2 * (llf - constrained_llf(X, Z, y, groups, k, 0.0, init))   # without this weight, same slopes
+        lo, hi = profile_ci(X, Z, y, groups, k, llf, beta, se, cov_pars)
+        fixed.append(dict(predictor=s, n_trials=len(d), n_error=int(y.sum()), beta=b, se=se[k], ci_lo=lo, ci_hi=hi,
+                          ci_lo_wald=b - 1.96 * se[k], ci_hi_wald=b + 1.96 * se[k], p_wald=2 * norm.sf(abs(b / se[k])),
+                          lr_stat=lr, p_lrt=chi2.sf(max(lr, 0), 1), re_sd_slope=re_sd[k]))
         weights += [dict(predictor=s, session=ses, beta=b + effects[j, k], ci_lo=b + effects[j, k] - 1.96 * sd[j, k],
                          ci_hi=b + effects[j, k] + 1.96 * sd[j, k]) for j, ses in enumerate(sessions)]
     return pd.DataFrame(fixed), pd.DataFrame(weights)
