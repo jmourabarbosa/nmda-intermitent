@@ -1,13 +1,75 @@
-"""Figure 1: an example trial of the rate model read out at three gains, the On/Off length distributions at the
-calibrated gain and the mean lengths at the three gains."""
+"""Figure 1: schematics of the task with its decoder and of the rate model, an example trial of the model read out at
+three gains, the On/Off length distributions at the calibrated gain and the mean lengths at the three gains."""
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.patches import Circle, FancyArrowPatch, Rectangle
 
 from nmdaint import onoff
 from .style import C_OFF, C_ON, C_UN, GREY, INK, LIGHT, length_fractions, letter, shade
 
 SHADES = {'off': ('#16606d', C_OFF, '#86d3e0'), 'on': ('#9c1215', C_ON, '#f39a9c')}
 Z_INK = ('#7f7f7f', INK, '#bdbdbd')
+
+
+def arrow(ax, a, b, style='-|>', color=INK, rad=0.0, lw=0.8, size=6):
+    ax.add_patch(FancyArrowPatch(a, b, arrowstyle=style, color=color, lw=lw, mutation_scale=size, shrinkA=0, shrinkB=0,
+                                 connectionstyle=f'arc3,rad={rad}'))
+
+
+def task_panel(ax):
+    """Schematic of the task and of the decoder of Panichello et al. (2024), in a 10 x 10 box. The dots are made up."""
+    label = dict(ha='center', va='center', fontsize=6)
+    angles, cue = np.deg2rad(45 * np.arange(8)), 1
+    toward = np.array([np.cos(angles), np.sin(angles)]).T
+    # the trial
+    for i, (name, length) in enumerate((('Fixation', '0.6–0.8 s'), ('Cue', '50 ms'), ('Delay', '1.4–1.6 s'), ('Saccade', ''))):
+        centre = np.array([1.1 + 2.6 * i, 8.2])
+        ax.add_patch(Rectangle(centre - 1.1, 2.2, 2.2, fc='#ececec', ec=INK, lw=0.5, clip_on=False))
+        if name == 'Saccade':
+            arrow(ax, centre, centre + 0.75 * toward[cue], size=5)
+        else:
+            ax.plot(*centre, 'o', ms=2, color=INK, mew=0)
+        if name == 'Cue':
+            ax.plot(*(centre + 0.75 * toward[cue]), 's', ms=3.6, color=INK, mew=0)
+        ax.text(centre[0], 6.6, name, **label)
+        ax.text(centre[0], 5.95, length, color=GREY, **{**label, 'fontsize': 5})
+    # the two locations that the decoder compares
+    for i, (x, y) in enumerate(np.array([1.75, 2.75]) + 1.25 * toward):
+        ax.plot(x, y, 's', color={cue: INK, cue + 4: C_UN}.get(i, LIGHT), ms=5 if i in (cue, cue + 4) else 3.6, mew=0)
+    ax.text(3.0, 4.3, 'Cued', **label)
+    ax.text(1.0, 0.9, 'Opposite', color=C_UN, **label)
+    # the decoder, and a left-out trial at two moments of its delay
+    ax.plot([5, 5, 9.7], [4.85, 0.75, 0.75], color=INK, lw=0.6)
+    ax.text(7.35, 0.3, 'Rate, neuron 1', **label)
+    ax.text(4.5, 2.8, 'Rate, neuron 2', rotation=90, **label)
+    rng = np.random.default_rng(4)
+    for c, centre in ((INK, (8.35, 1.75)), (C_UN, (5.95, 3.95))):
+        ax.plot(*(centre + np.clip(rng.normal(0, 0.36, (14, 2)), -0.6, 0.6)).T, 'o', ms=1.9, color=c, mew=0, alpha=0.75)
+    ax.plot([5.35, 9.2], [0.9, 4.75], color=INK, lw=0.7, ls=(0, (3, 2)))
+    arrow(ax, (8.7, 3.0), (7.73, 3.0), style='<|-|>', color=GREY, rad=0.35, lw=0.6, size=4)
+    for x, y, xt, name, c in ((8.9, 2.7, 9.6, 'On', C_ON), (7.35, 2.8, 6.6, 'Off', C_OFF)):
+        ax.plot(x, y, 'D', ms=4, color=c, mec=INK, mew=0.4, zorder=5)
+        ax.text(xt, y, name, color=c, **{**label, 'fontsize': 6.5})
+
+
+def model_panel(ax):
+    """Schematic of the rate model, in a 10 x 10 box."""
+    label = dict(ha='center', va='center', fontsize=6.5, zorder=4)
+    ax.plot([3, 4, 4, 4.7, 4.7, 5.7, 5.7, 6.1, 6.1, 7], 8.35 + 0.8 * np.array([1, 1, 0, 0, 1, 1, 0, 0, 1, 1]), color=INK)
+    ax.text(5, 9.75, 'Attention signal', **label)
+    ax.text(0.7, 9.05, 'Cue', **label)
+    arrow(ax, (0.7, 8.6), (1.85, 6.15))
+    ax.add_patch(Circle((5, 1.2), 0.95, fc=LIGHT, ec=INK, lw=0.8))
+    ax.text(5, 1.2, 'Inh.', **label)
+    for s, c, name in ((-1, INK, 'Cued'), (1, C_UN, 'Uncued')):               # s: side of the pool
+        x = 5 + 2.4 * s
+        ax.add_patch(Circle((x, 4.9), 1.2, fc='white', ec=c, lw=1.3, zorder=3))
+        ax.text(x, 4.9, f'{name}\npool', color=c, linespacing=1.0, **label)
+        arrow(ax, (5 + 0.35 * s, 8.1), (x - 0.75 * s, 6.2))                    # attention
+        arrow(ax, (x + s, 5.65), (x + 1.05 * s, 4.22), color=c, rad=-1.9 * s, lw=1.1)          # self-excitation
+        ax.text(x + 1.8 * s, 3.65, 'NMDAr', color=c, **{**label, 'fontsize': 6})
+        arrow(ax, (x - 0.15 * s, 3.62), (5 + s, 1.2), color=c, rad=-0.25 * s)  # to and from the shared inhibition
+        arrow(ax, (5 + 0.6 * s, 2.05), (x - s, 3.78), style='|-|,widthA=0,widthB=.25', size=7)
 
 
 def draw(e, lengths, gains, quiet, cue_dur, r_max):
@@ -18,11 +80,16 @@ def draw(e, lengths, gains, quiet, cue_dur, r_max):
     GAINS = [(k, f, k.capitalize()) for k, f in gains.items()]
     t, tz, state = e['t'], e['tz'], e['state']
     span = t[-1] + 1 - t[0]                                    # arrows sized as a fraction of the time axis
-    fig = plt.figure(figsize=(7.2, 3.0))
-    gs = fig.add_gridspec(3, 1, height_ratios=[2.0, 0.35, 2.0], hspace=0.22, left=0.08, right=0.71, top=0.9, bottom=0.14)
-    gh = fig.add_gridspec(2, 1, hspace=0.45, left=0.85, right=0.99, top=0.9, bottom=0.14)
-    a, b, d = fig.add_subplot(gs[0]), fig.add_subplot(gs[1]), fig.add_subplot(gs[2])
-    # a, top: pool rates and NMDA gating
+    FW, FH = 7.2, 3.75
+    fig = plt.figure(figsize=(FW, FH))
+    box = lambda x0, y0, w, h: fig.add_axes([x0 / FW, y0 / FH, w / FW, h / FH])
+    for panel, y0, name in ((task_panel, 1.93, 'a'), (model_panel, 0.12, 'b')):
+        s = box(0.12, y0, 1.55, 1.55)
+        s.set_xlim(0, 10); s.set_ylim(0, 10); s.axis('off')
+        panel(s)
+        letter(s, name, x=-0.02, y=1.0)
+    a, b, d = box(2.42, 2.13, 2.95, 1.3), box(2.42, 1.77, 2.95, 0.24), box(2.42, 0.42, 2.95, 1.25)
+    # c, top: pool rates and NMDA gating
     shade(a, tz, state)
     a.axvspan(0, cue_dur, color=LIGHT, lw=0)
     a.plot(t, e['rc'] / r_max, color=INK)
@@ -32,25 +99,25 @@ def draw(e, lengths, gains, quiet, cue_dur, r_max):
     a.set_ylim(-0.06, 1)                                       # below 0, so that the silent uncued pool shows
     a.set_yticks([0, 0.5, 1], ['0', '', '1']); a.set_ylabel('Rate / NMDA')
     xa = a.get_xaxis_transform()
-    for dx, label in ((1, 'With attention fluctuations'), (-1, 'Without attention fluctuations')):
+    for dx, label in ((1, 'Fluctuating attention'), (-1, 'Constant attention')):
         a.annotate('', xy=(quiet + dx * span * 160 / 2800, 1.06), xytext=(quiet + dx * span * 15 / 2800, 1.06), xycoords=xa,
                    textcoords=xa, arrowprops=dict(arrowstyle='-|>', color=INK, lw=0.6, mutation_scale=5), annotation_clip=False)
         a.text(quiet + dx * span * 180 / 2800, 1.06, label, transform=xa, fontsize=7.5, va='center', ha='left' if dx > 0 else 'right')
     mid = (t > quiet / 2 - 100) & (t < quiet / 2 + 100)       # labels in the middle of the delay without dips
     a.text(quiet / 2, e['sc'][mid].max() + 0.04, 'NMDA, cued pool', fontsize=7.5, ha='center', va='bottom')
     a.text(quiet / 2, e['rc'][mid].min() / r_max - 0.04, 'Rate, cued pool', fontsize=7.5, ha='center', va='top')
-    a.text(quiet / 2, 0.03, 'Uncued pool (rate and NMDA)', color=C_UN, fontsize=7.5, ha='center', va='bottom')
+    a.text(quiet / 2, 0.03, 'Uncued pool', color=C_UN, fontsize=7.5, ha='center', va='bottom')
     for lab, v, c in (('Off', -1, C_OFF), ('On', 1, C_ON)):  # the first Off state, the first On state with dips
         first = [(a0, b0) for a0, b0 in onoff.runs(state == v) if v == -1 or tz[a0] > quiet][:1]
         for a0, b0 in first:
             a.text((tz[a0] + tz[b0 - 1]) / 2, 0.96, lab, color=c, fontsize=7.5, va='top', ha='center')
-    letter(a, 'a')
-    # a, middle: common input
+    letter(a, 'c', x=-0.17)
+    # c, middle: common input
     b.plot(t, e['m'], color=INK, lw=0.7)
     b.set_ylim(0, 1.1); b.set_yticks([])
     b.spines['left'].set_visible(False); b.spines['bottom'].set_visible(False); b.tick_params(bottom=False)
     b.text(-0.01, 0.5, 'Attention\nsignal', transform=b.transAxes, ha='right', va='center', fontsize=7.5)
-    # a, bottom: decoding z at three gains, same noise
+    # c, bottom: decoding z at three gains, same noise
     shade(d, tz, state)
     for (k, f, _), c in zip(GAINS, Z_INK):
         d.plot(tz, e['z'][k], color=c, lw=0.9 if f == 1.0 else 0.7, zorder=3 if f == 1.0 else 2)
@@ -69,12 +136,12 @@ def draw(e, lengths, gains, quiet, cue_dur, r_max):
         ax.set_xlim(t[0], t[-1] + 1)
     for ax in (a, b):
         ax.tick_params(labelbottom=False)
-    # b: length distribution at the calibrated gain (fraction of states in 40 ms bins); triangles: mean length at each gain
+    # d: length distribution at the calibrated gain (fraction of states in 40 ms bins); triangles: mean length at each gain
     mid = lengths[next(k for k, f in gains.items() if f == 1)]
     hist = {name: length_fractions(mid[f'h_{name}']) for name in ('off', 'on')}
     top = np.ceil(max(h.max() for h in hist.values()) * 10) / 10          # same axis for both states
-    for j, (name, c) in enumerate((('off', C_OFF), ('on', C_ON))):
-        h = fig.add_subplot(gh[j], sharex=fig.axes[-1] if j else None)
+    for j, (name, c, y0, height) in enumerate((('off', C_OFF, 2.13, 1.3), ('on', C_ON, 0.42, 1.25))):
+        h = box(6.27, y0, 0.8, height)
         h.bar(np.arange(0, 600, 40), hist[name], width=40, align='edge', color=c, lw=0)
         for i, (key, _, lab) in enumerate(GAINS):
             h.plot(lengths[key][f'{name}_mean'], 0.96 * top, 'v', ms=4.5, color=SHADES[name][i], mec=INK, mew=0.4, clip_on=False,
@@ -87,7 +154,7 @@ def draw(e, lengths, gains, quiet, cue_dur, r_max):
         h.text(0.97, 0.9, f'{name.capitalize()} states', transform=h.transAxes, ha='right', va='top', color=c, fontsize=7.5)
         if j == 0:
             h.tick_params(labelbottom=False)
-            letter(h, 'b', x=-0.55, y=1.0)
+            letter(h, 'd', x=-0.5)
         else:
             h.set_xlabel('State length (ms)')
     return fig
