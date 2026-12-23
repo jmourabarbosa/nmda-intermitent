@@ -22,7 +22,7 @@ def task_panel(ax):
     angles, cue = np.deg2rad(45 * np.arange(8)), 1
     toward = np.array([np.cos(angles), np.sin(angles)]).T
     # the trial
-    for i, (name, length) in enumerate((('Fixation', '0.6–0.8 s'), ('Cue', '50 ms'), ('Delay', '1.4–1.6 s'), ('Saccade', ''))):
+    for i, name in enumerate(('Fixation', 'Cue', 'Delay', 'Saccade')):
         centre = np.array([1.1 + 2.6 * i, 8.2])
         ax.add_patch(Rectangle(centre - 1.1, 2.2, 2.2, fc='#ececec', ec=INK, lw=0.5, clip_on=False))
         if name == 'Saccade':
@@ -32,24 +32,24 @@ def task_panel(ax):
         if name == 'Cue':
             ax.plot(*(centre + 0.75 * toward[cue]), 's', ms=3.6, color=INK, mew=0)
         ax.text(centre[0], 6.6, name, **label)
-        ax.text(centre[0], 5.95, length, color=GREY, **{**label, 'fontsize': 5})
-    # the two locations that the decoder compares
+    # the two locations that the decoder compares, and the separation between them
     for i, (x, y) in enumerate(np.array([1.75, 2.75]) + 1.25 * toward):
         ax.plot(x, y, 's', color={cue: INK, cue + 4: C_UN}.get(i, LIGHT), ms=5 if i in (cue, cue + 4) else 3.6, mew=0)
+    ax.plot(*np.array([[0.35, 4.15], [3.15, 1.35]]).T, color=GREY, lw=0.7, ls=(0, (3, 2)), zorder=1)
     ax.text(3.0, 4.3, 'Cued', **label)
     ax.text(1.0, 0.9, 'Opposite', color=C_UN, **label)
-    # the decoder, and a left-out trial at two moments of its delay
+    # the decoder: its boundary and the On and Off thresholds (as the dashed lines of c)
     ax.plot([5, 5, 9.7], [4.85, 0.75, 0.75], color=INK, lw=0.6)
     ax.text(7.35, 0.3, 'Rate, neuron 1', **label)
     ax.text(4.5, 2.8, 'Rate, neuron 2', rotation=90, **label)
-    rng = np.random.default_rng(4)
-    for c, centre in ((INK, (8.35, 1.75)), (C_UN, (5.95, 3.95))):
-        ax.plot(*(centre + np.clip(rng.normal(0, 0.36, (14, 2)), -0.6, 0.6)).T, 'o', ms=1.9, color=c, mew=0, alpha=0.75)
-    ax.plot([5.35, 9.2], [0.9, 4.75], color=INK, lw=0.7, ls=(0, (3, 2)))
-    arrow(ax, (8.7, 3.0), (7.73, 3.0), style='<|-|>', color=GREY, rad=0.35, lw=0.6, size=4)
-    for x, y, xt, name, c in ((8.9, 2.7, 9.6, 'On', C_ON), (7.35, 2.8, 6.6, 'Off', C_OFF)):
-        ax.plot(x, y, 'D', ms=4, color=c, mec=INK, mew=0.4, zorder=5)
-        ax.text(xt, y, name, color=c, **{**label, 'fontsize': 6.5})
+    rng = np.random.default_rng(2942)
+    for c, centre in ((INK, (7.95, 2.2)), (C_UN, (6.65, 3.5))):              # overlapping: some trials are misclassified
+        ax.plot(*(centre + np.clip(rng.normal(0, 0.62, (20, 2)), -1.25, 1.25)).T, 'o', ms=1.9, color=c, mew=0, alpha=0.75)
+    for z, c in ((0, GREY), (onoff.OFF_Z, C_OFF), (onoff.ON_Z, C_ON)):       # distance from the boundary, in units of z
+        x = np.array([5.35 + 0.75 * z, min(9.2 + 0.75 * z, 9.6)])
+        ax.plot(x, x - 4.45 - 0.75 * z, color=c, lw=0.7, ls=(0, (3, 2)))
+    ax.text(10.15, 4.7, 'Off', color=C_OFF, **{**label, 'fontsize': 6.5})
+    ax.text(10.15, 3.6, 'On', color=C_ON, **{**label, 'fontsize': 6.5})
 
 
 def model_panel(ax):
