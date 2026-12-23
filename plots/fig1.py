@@ -35,21 +35,23 @@ def task_panel(ax):
     # the two locations that the decoder compares, and the separation between them
     for i, (x, y) in enumerate(np.array([1.75, 2.75]) + 1.25 * toward):
         ax.plot(x, y, 's', color={cue: INK, cue + 4: C_UN}.get(i, LIGHT), ms=5 if i in (cue, cue + 4) else 3.6, mew=0)
-    ax.plot(*np.array([[0.35, 4.15], [3.15, 1.35]]).T, color=GREY, lw=0.7, ls=(0, (3, 2)), zorder=1)
+    ax.plot(*np.array([[0.35, 4.15], [3.15, 1.35]]).T, color=GREY, lw=0.8, zorder=1)
     ax.text(3.0, 4.3, 'Cued', **label)
     ax.text(1.0, 0.9, 'Opposite', color=C_UN, **label)
-    # the decoder: its boundary and the On and Off thresholds (as the dashed lines of c)
+    # the decoder: its boundary and the regions labelled On and Off (z beyond the thresholds of c)
     ax.plot([5, 5, 9.7], [4.85, 0.75, 0.75], color=INK, lw=0.6)
     ax.text(7.35, 0.3, 'Rate, neuron 1', **label)
     ax.text(4.5, 2.8, 'Rate, neuron 2', rotation=90, **label)
     rng = np.random.default_rng(2942)
     for c, centre in ((INK, (7.95, 2.2)), (C_UN, (6.65, 3.5))):              # overlapping: some trials are misclassified
         ax.plot(*(centre + np.clip(rng.normal(0, 0.62, (20, 2)), -1.25, 1.25)).T, 'o', ms=1.9, color=c, mew=0, alpha=0.75)
-    for z, c in ((0, GREY), (onoff.OFF_Z, C_OFF), (onoff.ON_Z, C_ON)):       # distance from the boundary, in units of z
-        x = np.array([5.35 + 0.75 * z, min(9.2 + 0.75 * z, 9.6)])
-        ax.plot(x, x - 4.45 - 0.75 * z, color=c, lw=0.7, ls=(0, (3, 2)))
-    ax.text(10.15, 4.7, 'Off', color=C_OFF, **{**label, 'fontsize': 6.5})
-    ax.text(10.15, 3.6, 'On', color=C_ON, **{**label, 'fontsize': 6.5})
+    x = np.linspace(5, 9.7, 500)
+    at = lambda z: np.clip(x - 4.45 - 0.75 * z, 0.75, 4.85)                    # z grows with the distance from the boundary
+    ax.fill_between(x, at(onoff.OFF_Z), 4.85, color=C_OFF, alpha=0.15, lw=0)
+    ax.fill_between(x, 0.75, at(onoff.ON_Z), color=C_ON, alpha=0.15, lw=0)
+    ax.plot([5.2, 9.3], [0.75, 4.85], color=GREY, lw=0.8)
+    ax.text(5.6, 1.95, 'Off', color=C_OFF, **{**label, 'fontsize': 6.5})
+    ax.text(9.3, 1.15, 'On', color=C_ON, **{**label, 'fontsize': 6.5})
 
 
 def model_panel(ax):
