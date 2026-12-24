@@ -243,7 +243,6 @@ def stats(z, thr):
     cnt = np.zeros(2)
     tot = np.zeros(2)
     fr = np.zeros(2)
-    fo = np.zeros(n)
     lg = np.zeros(n)
     for k in range(n):
         for s in range(2):
@@ -262,14 +261,12 @@ def stats(z, thr):
                         hist[s, 30 if L > 600 else min(L // 20, 29)] += 1
                         dl = max(0, j - max(i, 60))
                         fr[s] += dl
-                        if s == 1:
-                            fo[k] += dl / 91
-                            if dl / 91 > lg[k]:
-                                lg[k] = dl / 91
+                        if s == 1 and dl / 91 > lg[k]:
+                            lg[k] = dl / 91
                     i = j
                 else:
                     i += 1
-    return (cnt / n, tot / np.maximum(cnt, 1), fr / (n * 91), hist, fo, lg)
+    return (cnt / n, tot / np.maximum(cnt, 1), fr / (n * 91), hist, lg)
 
 
 @functools.lru_cache(None)
@@ -287,18 +284,17 @@ def target():
 
 def simulate(p, n, seed):
     """n trials read out with the gain that gives the data's decoding strength: the six statistics (stats), counts of
-    state lengths (hist: On, Off), per trial the fraction of the delay Off, the longest Off period and memory held,
+    state lengths (hist: On, Off), per trial the longest Off period and memory held,
     and the fraction of trials with spontaneous activity before the cue (spont)."""
     t = target()
     dw, held, pre = sim(np.array([float(p[k]) for k in ORDER]), p['model'] == 'stp', n, seed % 2**31)
     E0, M, SD, AL = noise(n, dw.shape[1], t['rho'], (seed * 7 + 13) % 2**31)
     mu = [mu_on(((c * dw + E0 - M) / SD)[:, 60:151].copy()) for c in readout.GAIN_GRID]
     gain = readout.gain_for(t['mu_on'], np.maximum.accumulate(mu))
-    c, length, frac, hist, frac_off, longest = stats((gain * dw + E0 - M) / SD, threshold(gain * dw + E0, AL))
+    c, length, frac, hist, longest = stats((gain * dw + E0 - M) / SD, threshold(gain * dw + E0, AL))
     return dict(
         stats=dict(n_on=c[0], n_off=c[1], on_mean=length[0], off_mean=length[1], frac_on=frac[0], frac_off=frac[1]),
         hist=hist,
-        frac_off=frac_off,
         longest_off=longest,
         held=held > 0,
         spont=float(pre.mean()),

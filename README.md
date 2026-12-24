@@ -27,7 +27,7 @@ short-term-plasticity variant), and the spiking ring-attractor network.
 | `readout.py` | reading the rate model out like the data (trace c dr + eta against 30 noise traces in the place of the shuffles), the data's On/Off statistics (`load_data`), fit loss |
 | `fit.py` | fit of the rate model by Bayesian adaptive direct search (PyBADS) |
 | `fastmodel.py` | the rate model, its read-out and the fit loss compiled with numba, for the refits of `scripts/refit_tau.py` |
-| `memory.py` | memory against time Off: single-dip test, tau_N sweep and its tables |
+| `memory.py` | memory against silence and Off period length: single-dip test, tau_N sweep |
 | `spiking.py` | LIF ring-attractor network (Brian 2) |
 | `spiking_readout.py` | reading the network out like the data; On/Off tuning of held-out cells |
 | `population.py` | split-half PCA plane (scikit-learn) and Procrustes shape similarity (netrep) of On, Off and pre-cue activity (data and network) |
@@ -48,7 +48,7 @@ per trial), `on_mean`, `on_median`, `off_mean`, `off_median` (lengths, ms), `fra
 | S2 | `figS2.ipynb` | synthetic validation of the read-out; synthetic sessions decoded at nine L2 penalties (3 min) | the decoder's accuracy at each penalty |
 | S3 | `figS3.ipynb` | rate model, read-out of 7 populations (1 min); optional: data decoder on one session | the data's On/Off statistics |
 | S4, S5 | `figS4.ipynb`, `figS5.ipynb` | control without dips, STP model (2-4 min) | the data's On/Off statistics |
-| S6 | `figS6.ipynb` | single-dip test, tau fit with the total Off time (5 min) | per-trial statistics; tau sweep; refits at each time constant |
+| S6 | `figS6.ipynb` | single-dip test (4 min) | per-trial statistics; refits at each time constant |
 
 ## Running
 

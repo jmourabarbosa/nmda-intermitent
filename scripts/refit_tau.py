@@ -1,4 +1,4 @@
-"""Both rate models refitted at each time constant of the trace (Fig. 3d, Supplementary Fig. 6f), about 12 h on 4 cores.
+"""Both rate models refitted at each time constant of the trace (Fig. 3d, Supplementary Fig. 6c), about 12 h on 4 cores.
 Finished steps are kept in cache/refits/, so the script can be stopped and restarted. Needs results/recordings/.
 
 For each model and time constant (TAUS), with the compiled model (nmdaint/fastmodel.py):
@@ -30,7 +30,7 @@ from nmdaint import behaviour, fastmodel, fit, paths, ratemodel, readout
 
 TAUS = dict(nmda=(75, 100, 150, 225, 350, 500, 800, 1500), stp=(100, 150, 200, 400, 800, 1500, 3000))
 CONDITIONS = [(m, t) for m in TAUS for t in TAUS[m]]
-MIN_GAIN = 25                 # joint fits: log-likelihood gain of the errors above which there is no penalty
+MIN_GAIN = 20                 # joint fits: log-likelihood gain of the errors above which there is no penalty
 N_STARTS, N_SEARCH, N_REFINE = 3, 1000, 150      # searches per condition; evaluations per search and per refinement
 N_TEST = 2112
 N_BOOT, N_SEEDS = 5000, 6     # step 4
@@ -58,21 +58,20 @@ def cached(name, f, *args):
 # ---- fit to the monkeys' errors
 
 def error_counts():
+    """Trials and correct trials per bin of the longest Off period."""
     trials = behaviour.select(pd.read_csv(paths.results('recordings', 'per_trial.csv')))
-    out = {}
-    for off in ('frac_off', 'longest_off'):
-        b = behaviour.bins(trials[off].values)
-        out[off] = (np.bincount(b, minlength=behaviour.NB), np.bincount(b, weights=trials.correct.values, minlength=behaviour.NB))
-    return out
+    b = behaviour.bins(trials.longest_off.values)
+    return np.bincount(b, minlength=behaviour.NB), np.bincount(b, weights=trials.correct.values, minlength=behaviour.NB)
 
 
-def ll_gain(sims, counts, off):
-    """Log-likelihood of the monkeys' correct and error trials given P(held | Off bin) of the simulations, with the best
-    p0, minus that of an error rate independent of Off time."""
-    b = behaviour.bins(np.concatenate([r[off] for r in sims]))
+def ll_gain(sims, counts):
+    """Log-likelihood of the monkeys' correct and error trials given P(held | bin of the longest Off period) of the
+    simulations, with the best
+    p0, minus that of an error rate independent of the longest Off period."""
+    b = behaviour.bins(np.concatenate([r['longest_off'] for r in sims]))
     held = np.concatenate([r['held'] for r in sims])
     H = (np.bincount(b, weights=held, minlength=behaviour.NB) + 0.5) / (np.bincount(b, minlength=behaviour.NB) + 1)
-    n, k = counts[off]
+    n, k = counts
     p = np.clip(np.linspace(0.5, 1, 501)[:, None] * (H + (1 - H) / 8), 1e-9, 1 - 1e-9)
     q = k.sum() / n.sum()
     return float((k * np.log(p) + (n - k) * np.log(1 - p)).sum(1).max() - k.sum() * np.log(q) - (n - k).sum() * np.log(1 - q))
@@ -118,7 +117,7 @@ def test(model, tau, x, seed0):
     counts = error_counts()
     return dict(theta=theta, misfit=float(np.mean([r['misfit'] for r in sims])),
                 held=float(np.mean([r['held'].mean() for r in sims])),
-                ll_total=ll_gain(sims, counts, 'frac_off'), ll_longest=ll_gain(sims, counts, 'longest_off'))
+                ll_gain=ll_gain(sims, counts))
 
 
 def rescore(model, tau):
@@ -138,13 +137,13 @@ def refine(kind, model, tau):
 
     def objective(x, seed):
         r = fastmodel.evaluate(params(model, tau, dict(zip(names, map(float, x)))), 4000, seed)
-        return float(r['misfit'] + penalty(kind, r['held'].mean(), ll_gain([r], counts, 'frac_off')) + spontaneous(model, r))
+        return float(r['misfit'] + penalty(kind, r['held'].mean(), ll_gain([r], counts)) + spontaneous(model, r))
 
     def f(x):
         calls[0] += 1
         return objective(x, 7 * 10**8 + calls[0])
 
-    score = lambda r: r['misfit'] + penalty(kind, r['held'], r['ll_total'])
+    score = lambda r: r['misfit'] + penalty(kind, r['held'], r['ll_gain'])
     pool = [[ratemodel.FIT[model][k] for k in names]]
     for t in TAUS[model]:
         sets = json.load(open(paths.cache('refits', f'rescore_{model}_{t}.json')))
@@ -167,8 +166,7 @@ def fit_all():
     rows = []
     for kind in ('joint', 'onoff'):
         best = run(delayed(cached)(f'{kind}_{m}_{t}', refine, kind, m, t) for m, t in CONDITIONS)
-        rows += [dict(fit=kind, model=m, tau_ms=t, **b[0]['theta'], held=b[0]['held'], ll_total=b[0]['ll_total'],
-                      ll_longest=b[0]['ll_longest']) for (m, t), b in zip(CONDITIONS, best)]
+        rows += [dict(fit=kind, model=m, tau_ms=t, **b[0]['theta'], held=b[0]['held'], ll_gain=b[0]['ll_gain']) for (m, t), b in zip(CONDITIONS, best)]
     pd.DataFrame(rows).to_csv(paths.results('ratemodel', 'refits_tau.csv'), index=False)
 
 

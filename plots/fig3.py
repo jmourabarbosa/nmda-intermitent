@@ -8,11 +8,10 @@ from . import style
 from .style import C_FIT, C_STP, GREY, INK, limits
 
 DPI = 300
-STATS = {'frac_off': 'Total Off time', 'longest_off': 'Longest Off', 'n_off': '# Off states', 'end_off': 'Ends Off',
+STATS = {'longest_off': 'Longest Off', 'n_off': '# Off states', 'end_off': 'Ends Off',
          'prev_error': 'Previous unrewarded'}
 BIN_BOOT = 5                              # bootstrap: histogram bins (ms)
 XLIM_BOOT = (115, 235)                    # x axis (ms); samples outside are not drawn
-XLABEL = {'frac_off': 'Total Off time (ms)', 'longest_off': 'Longest Off period (ms)'}
 
 
 def letter(ax, txt, x=-0.3, y=1.04):
@@ -58,8 +57,8 @@ def single_dip_panel(ax, single_dip):
                 transform=xa)
 
 
-def error_panel(ax, fit, off):
-    """Error rate per bin of an Off measure: the monkeys and the best-fitting NMDA model (behaviour.fit_tau)."""
+def error_panel(ax, fit):
+    """Error rate per bin of the longest Off period: the monkeys and the best-fitting NMDA model (behaviour.fit_tau)."""
     n, cen = fit['n'], fit['bin_ms']
     pe = 1 - fit['k'] / n
     hi, lo = (1 - v for v in wilson(fit['k'], n))              # of the error rate
@@ -68,7 +67,7 @@ def error_panel(ax, fit, off):
     xmax = cen[-1] + (cen[1] - cen[0]) / 2                     # the delay window (ms)
     ax.set_xlim(0, xmax); ax.set_xticks(np.linspace(0, xmax, 4))
     limits(ax, 'y', 0, 0.15, [lo, hi], [0, 0.05, 0.1, 0.15], ['0', '', '0.1', ''])
-    ax.set_xlabel(XLABEL[off]); ax.set_ylabel('Error rate', labelpad=1)
+    ax.set_xlabel('Longest Off period (ms)'); ax.set_ylabel('Error rate', labelpad=1)
     ax.text(1 / 30, 0.17, 'Monkeys', fontsize=6.5, color=INK, transform=ax.transAxes)
     ax.text(1 / 30, 0.05, rf"NMDA, $\tau_N$ = {float(fit['tau']):.0f} ms", fontsize=6.5, color=C_FIT,
             transform=ax.transAxes)
@@ -103,13 +102,13 @@ def misfit_panel(ax, misfit, title='Fit to On/Off states'):
 
 
 def draw(glmm, weights, tau, misfit):
-    """glmm, weights: behaviour.glmm with the longest Off period; tau: behaviour.fit_tau(off='longest_off'); misfit:
+    """glmm, weights: behaviour.glmm with the longest Off period; tau: behaviour.fit_tau; misfit:
     results/ratemodel/misfit_tau.csv, fits to the On/Off statistics alone."""
     FW, FH, SIDE, BOT = 7.2, 1.95, 1.12, 0.48
     fig = plt.figure(figsize=(FW, FH))
     a, b, c, d = (fig.add_axes([x0 / FW, BOT / FH, SIDE / FW, SIDE / FH]) for x0 in (1.2, 2.82, 4.32, 6.0))
     weights_panel(a, glmm, weights); letter(a, 'a', x=-0.98)
-    error_panel(b, tau, 'longest_off'); letter(b, 'b')
+    error_panel(b, tau); letter(b, 'b')
     bootstrap_panel(c, tau); letter(c, 'c')
     misfit_panel(d, misfit); letter(d, 'd')
     return fig

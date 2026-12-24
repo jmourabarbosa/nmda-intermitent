@@ -1,12 +1,11 @@
-"""Memory against time spent Off in the rate model.
+"""Memory against the length of silences and Off periods in the rate model.
 
 single_dip: every trial has one dip of the common input (fitted depth, no other dips) of a fixed length (Fig. S6a:
 0-1,000 ms in 25 ms steps, starting 500 ms after cue onset); memory held at the end of the delay (no read-out).
 
 tau_sweep: the fitted NMDA model with its own random dips and only tau_N changed, read out like the data with the
-all-units gain of the fitted model (readout.reference; fixed, not recalibrated): per trial, the fraction of the
-delay Off, the longest Off period and whether the memory was held. tau_tables bins the trials of every tau_N by
-each Off measure: the input of behaviour.held_curves and fit_tau.
+all-units gain of the fitted model (readout.reference; fixed, not recalibrated): per trial, the longest
+Off period and whether the memory was held. tau_table bins the trials of every tau_N by the longest Off period: the input of behaviour.held_curves and fit_tau.
 """
 import numpy as np
 import pandas as pd
@@ -25,32 +24,26 @@ def single_dip(p, lengths, n, onset):
 
 
 def tau_sweep(p, tau, gain, n_trials=N_SWEEP):
-    """Fraction of the delay Off, longest Off period (fraction of the delay) and memory held of n_trials trials with
-    tau_N = tau."""
+    """Longest Off period (fraction of the delay) and memory held of n_trials trials with tau_N = tau."""
     rng = np.random.default_rng(int(tau))
     p = {**p, 'tau_N': float(tau)}
     rho = readout.noise_share()['all']
-    frac, longest, held = [], [], []
+    longest, held = [], []
     for b in range(n_trials // BATCH):
         sim = ratemodel.simulate(p, BATCH, seed=90000 + b)
         dw, tz = readout.rate_diff(sim)
         valid, delay = onoff.windows(tz)
         state = onoff.read(readout.traces(gain * dw, readout.shuffles(dw.shape, rho, rng)), valid)[1]
-        s = onoff.trial_stats(state, delay)
-        frac.append(s['frac_off']); longest.append(s['longest_off'])
+        longest.append(onoff.trial_stats(state, delay)['longest_off'])
         held.append(ratemodel.memory_correct(sim))
-    return np.concatenate(frac), np.concatenate(longest), np.concatenate(held)
+    return np.concatenate(longest), np.concatenate(held)
 
 
-def tau_tables(p, gain, n_trials=N_SWEEP, n_jobs=4):
-    """tau_sweep for each tau_N of TAUS: {'frac_off', 'longest_off': trials (n) and memory held per tau_N and bin of
-    that Off measure (behaviour.bins)}."""
-    sweep = Parallel(n_jobs)(delayed(tau_sweep)(p, tau, gain, n_trials) for tau in TAUS)
-    tables = {}
-    for k, off in enumerate(('frac_off', 'longest_off')):
-        rows = []
-        for tau, s in zip(TAUS, sweep):
-            b, held = behaviour.bins(s[k]), s[2]
-            rows += [dict(tau_ms=tau, bin=j, n=int((b == j).sum()), held=int(held[b == j].sum())) for j in range(behaviour.NB)]
-        tables[off] = pd.DataFrame(rows)
-    return tables
+def tau_table(p, gain, n_trials=N_SWEEP, n_jobs=4):
+    """tau_sweep for each tau_N of TAUS: trials (n) and memory held per tau_N and bin of the longest Off period
+    (behaviour.bins)."""
+    rows = []
+    for tau, (longest, held) in zip(TAUS, Parallel(n_jobs)(delayed(tau_sweep)(p, tau, gain, n_trials) for tau in TAUS)):
+        b = behaviour.bins(longest)
+        rows += [dict(tau_ms=tau, bin=j, n=int((b == j).sum()), held=int(held[b == j].sum())) for j in range(behaviour.NB)]
+    return pd.DataFrame(rows)

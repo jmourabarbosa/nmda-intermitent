@@ -106,11 +106,11 @@ def stats(state, delay):
 
 
 def trial_stats(state, delay):
-    """Per trial (rows of state, the labelled time points), in the delay (boolean mask over them): the fraction of time
-    Off, the longest Off period (as a fraction of the delay), the number of Off periods and whether the delay ends Off."""
+    """Per trial (rows of state, the labelled time points), in the delay (boolean mask over them): the longest Off
+    period (as a fraction of the delay), the number of Off periods and whether the delay ends Off."""
     sd = state[:, delay]
     lengths = [[b - a for a, b in runs(s == -1)] for s in sd]
-    return dict(frac_off=(sd == -1).mean(1), longest_off=np.array([max(L, default=0) for L in lengths]) / sd.shape[1],
+    return dict(longest_off=np.array([max(L, default=0) for L in lengths]) / sd.shape[1],
                 n_off=np.array([len(L) for L in lengths], float), end_off=(sd[:, -1] == -1).astype(float))
 
 

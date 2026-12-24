@@ -1,8 +1,7 @@
 """Off states and errors in the recordings.
 
-Per trial (all-units decoder; onoff.trial_stats): fraction of the delay Off, longest Off period, number of Off periods
-and whether the delay ends Off; and whether the previous trial was not rewarded. Errors are wrong-target responses; trials that ended
-otherwise (fixation or target breaks, stopped by the experimenter) are left out (select).
+Per trial (all-units decoder; onoff.trial_stats): longest Off period, number of Off periods and whether the delay ends Off;
+and whether the previous trial was not rewarded. Errors are wrong-target responses; trials that ended otherwise (fixation or target breaks, stopped by the experimenter) are left out (select).
 
 glmm: a logistic mixed model of errors on these four statistics together, all selected trials,
     error ~ z(longest_off) + z(n_off) + z(end_off) + z(prev_error) + cue + monkey + (1 + z(each statistic) || session),
@@ -17,7 +16,7 @@ fit_tau: the NMDA time constant fitted to the pooled performance against the lon
 P(memory held | Off period) from simulations with each tau_N (memory.tau_sweep), in 10 bins of the Off period
 (as a fraction of the delay), interpolated in log tau; P(correct) = p0 x [P(held) + G x (1 - P(held))], a lost memory being a guess
 among the 8 cues (G = 1/8). Maximum likelihood over tau_N and p0; bootstrap over sessions, resampled within each
-monkey. The fraction of the delay Off can take the place of the longest Off period (off='frac_off'; Fig. S6).
+monkey.
 """
 import numpy as np
 import rpy2.robjects as ro
@@ -71,21 +70,21 @@ def glmm(trials, stats=STATS):
 
 
 # ------------------------------------------------------------------------------------------------ tau fit
-EDGES = np.r_[np.arange(0, 1.0, 0.1), 1.0001]     # bins of the fraction of the delay Off (or of the longest Off period)
+EDGES = np.r_[np.arange(0, 1.0, 0.1), 1.0001]     # bins of the longest Off period (fraction of the delay)
 NB = len(EDGES) - 1
-BIN_MS = (DELAY[1] - DELAY[0]) * (EDGES[:-1] + np.minimum(EDGES[1:], 1)) / 2     # bin centres as time Off (ms)
+BIN_MS = (DELAY[1] - DELAY[0]) * (EDGES[:-1] + np.minimum(EDGES[1:], 1)) / 2     # bin centres (ms)
 P0 = np.linspace(0.3, 1.0, 701)
 G = 1 / 8
 N_BOOT = 10000
 
 
-def bins(frac):
-    return np.clip(np.digitize(frac, EDGES) - 1, 0, NB - 1)
+def bins(longest_off):
+    return np.clip(np.digitize(longest_off, EDGES) - 1, 0, NB - 1)
 
 
 def held_curves(sweep):
-    """P(memory held | Off bin) of the simulations (sweep: memory.tau_tables; held of n trials per tau_N and bin,
-    add-half smoothed), interpolated in log tau on a fine grid of 300 taus. Returns the grid and the curves (300, NB)."""
+    """P(memory held | bin of the longest Off period) of the simulations (sweep: memory.tau_table; held of n trials per
+    tau_N and bin, add-half smoothed), interpolated in log tau on a fine grid of 300 taus. Returns the grid and the curves (300, NB)."""
     taus = np.sort(sweep.tau_ms.unique())
     held, n = (sweep.pivot(index='tau_ms', columns='bin', values=c).loc[taus].values for c in ('held', 'n'))
     H = (held + 0.5) / (n + 1)
@@ -107,12 +106,11 @@ def best_tau(k, n, Hf, g=G):
     return (i, j) if np.ndim(k) > 1 else (i[0], j[0])
 
 
-def fit_tau(trials, fine, Hf, seed=0, g=G, off='longest_off'):
+def fit_tau(trials, fine, Hf, seed=0, g=G):
     """Best tau_N and p0 for all trials pooled, the bootstrap distribution of tau_N (sessions resampled within each
     monkey, so that every resample keeps each monkey's number of sessions), and per Off bin (centres bin_ms): the
-    data (correct k, trials n) and the best model (held, p_correct_model). fine, Hf: held_curves; off: the per-trial
-    Off measure that is binned, as in the simulations behind Hf."""
-    b, c, s = bins(trials[off].values), trials.correct.values, trials.session.values
+    data (correct k, trials n) and the best model (held, p_correct_model). fine, Hf: held_curves."""
+    b, c, s = bins(trials.longest_off.values), trials.correct.values, trials.session.values
     names = np.unique(s)
     ks = np.array([np.bincount(b[s == x], weights=c[s == x], minlength=NB) for x in names])
     ns = np.array([np.bincount(b[s == x], minlength=NB) for x in names])
