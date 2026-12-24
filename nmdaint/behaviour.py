@@ -5,7 +5,7 @@ and whether the delay ends Off; and whether the previous trial was not rewarded.
 otherwise (fixation or target breaks, stopped by the experimenter) are left out (select).
 
 glmm: a logistic mixed model of errors on these four statistics together, all selected trials,
-    error ~ z(frac_off) + z(n_off) + z(end_off) + z(prev_error) + cue + monkey + (1 + z(each statistic) || session),
+    error ~ z(longest_off) + z(n_off) + z(end_off) + z(prev_error) + cue + monkey + (1 + z(each statistic) || session),
 with the statistics z-scored within each session (so only within-session variation is used), cue location and
 monkey as fixed effects and uncorrelated random intercepts and slopes per session, fitted by maximum likelihood
 with the Laplace approximation (lme4::glmer, called from R through rpy2). The weight beta of a statistic is its effect
@@ -13,11 +13,11 @@ on the log-odds of an error per within-session SD, the others held fixed. Tests:
 the weight, keeping its random slope) and Wald; 95% confidence intervals: Wald. Session weights: weight + the
 session's random slope (conditional mode +- 1.96 conditional SD).
 
-fit_tau: the NMDA time constant fitted to the pooled performance against the fraction of the delay Off. Model:
-P(memory held | Off fraction) from simulations with each tau_N (memory.tau_sweep), in 10 bins of the Off
-fraction, interpolated in log tau; P(correct) = p0 x [P(held) + G x (1 - P(held))], a lost memory being a guess
+fit_tau: the NMDA time constant fitted to the pooled performance against the longest Off period. Model:
+P(memory held | Off period) from simulations with each tau_N (memory.tau_sweep), in 10 bins of the Off period
+(as a fraction of the delay), interpolated in log tau; P(correct) = p0 x [P(held) + G x (1 - P(held))], a lost memory being a guess
 among the 8 cues (G = 1/8). Maximum likelihood over tau_N and p0; bootstrap over sessions, resampled within each
-monkey. The longest Off period can take the place of the fraction of the delay Off (off='longest_off'; Fig. S6).
+monkey. The fraction of the delay Off can take the place of the longest Off period (off='frac_off'; Fig. S6).
 """
 import numpy as np
 import rpy2.robjects as ro
@@ -27,7 +27,7 @@ from scipy.stats import binomtest, zscore
 
 from .onoff import DELAY
 
-STATS = ('frac_off', 'n_off', 'end_off', 'prev_error')
+STATS = ('longest_off', 'n_off', 'end_off', 'prev_error')
 GLMER = """
 d[c("session", "cue", "monkey")] <- lapply(d[c("session", "cue", "monkey")], factor)
 m <- glmer(error ~ {z} + cue + monkey + (1 + {z} || session), d, binomial,
@@ -107,7 +107,7 @@ def best_tau(k, n, Hf, g=G):
     return (i, j) if np.ndim(k) > 1 else (i[0], j[0])
 
 
-def fit_tau(trials, fine, Hf, seed=0, g=G, off='frac_off'):
+def fit_tau(trials, fine, Hf, seed=0, g=G, off='longest_off'):
     """Best tau_N and p0 for all trials pooled, the bootstrap distribution of tau_N (sessions resampled within each
     monkey, so that every resample keeps each monkey's number of sessions), and per Off bin (centres bin_ms): the
     data (correct k, trials n) and the best model (held, p_correct_model). fine, Hf: held_curves; off: the per-trial

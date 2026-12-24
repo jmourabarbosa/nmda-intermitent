@@ -3,7 +3,8 @@
 results/recordings/
   readout_per_session.csv   On/Off statistics per session, decoded population and random draw (Figs. 2, S2-S4)
   readout_histograms.csv    state-length counts pooled over sessions, per decoded population (model fit)
-  per_trial.csv             per-trial Off statistics, cue and stop condition of all trials, all units (Figs. 3b-d, S6)
+  state_lengths_per_session.csv  state-length counts of each session, all units (bootstrap of Figs. 3d, S6f)
+  per_trial.csv             per-trial Off statistics, cue and stop condition of all trials, all units (Figs. 3a-c, S6)
   precue_acf.csv            autocorrelation of the pre-cue z of each decoded population, random draws averaged (Fig. S1b)
   example_delay_z.npz       delay z of the session closest to the mean decoding strength, with its mixture fit (Fig. S1c)
   procrustes.csv, pca_plane.csv  Procrustes similarity and the PCA plane of an example session (Fig. 4d, e)
@@ -70,6 +71,10 @@ def main():
     pd.DataFrame([dict(set=kind, n=k, state=st, bin_lo_ms=20 * b, count=int(v[b]))
                   for (kind, k), c in sorted(counts.items()) for st, v in c.items() for b in range(len(v))]).to_csv(
         paths.results('recordings', 'readout_histograms.csv'), index=False)
+
+    pd.DataFrame([dict(session=s['name'], state=st, bin_lo_ms=20 * b, count=int(c)) for s in res
+                  for (kind, _, _), h in s['hists'].items() if kind == 'all' for st in ('on', 'off')
+                  for b, c in enumerate(h[st])]).to_csv(paths.results('recordings', 'state_lengths_per_session.csv'), index=False)
 
     trials = pd.concat([s['trials'] for s in res])
     trials['monkey'] = trials.session.map(REC.monkey)

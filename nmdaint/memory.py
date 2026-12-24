@@ -1,6 +1,6 @@
 """Memory against time spent Off in the rate model.
 
-single_dip: every trial has one dip of the common input (fitted depth, no other dips) of a fixed length (Fig. 3a:
+single_dip: every trial has one dip of the common input (fitted depth, no other dips) of a fixed length (Fig. S6a:
 0-1,000 ms in 25 ms steps, starting 500 ms after cue onset); memory held at the end of the delay (no read-out).
 
 tau_sweep: the fitted NMDA model with its own random dips and only tau_N changed, read out like the data with the
@@ -15,7 +15,7 @@ from joblib import Parallel, delayed
 from . import behaviour, onoff, ratemodel, readout
 
 TAUS = (20, 30, 40, 50, 60, 80, 100, 120, 150, 200, 250, 300, 400, 500, 750)   # ms; slower traces are not loaded by the 50 ms cue
-N_SWEEP, BATCH = 30000, 1000
+N_SWEEP, BATCH = 120000, 1000
 
 
 def single_dip(p, lengths, n, onset):

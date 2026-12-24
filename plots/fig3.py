@@ -1,5 +1,5 @@
-"""Figure 3: single-dip test of the two models, Off states and errors, and the NMDA time constant fitted to the
-monkeys' performance."""
+"""Figure 3: the longest Off period and errors, the NMDA time constant fitted to the monkeys' error rate, and the fit of
+both models to the On/Off statistics for each time constant. The panels are shared with Supplementary Figure 6."""
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -10,7 +10,9 @@ from .style import C_FIT, C_STP, GREY, INK, limits
 DPI = 300
 STATS = {'frac_off': 'Total Off time', 'longest_off': 'Longest Off', 'n_off': '# Off states', 'end_off': 'Ends Off',
          'prev_error': 'Previous unrewarded'}
-XLIM_D, BIN_D = (115, 235), 5   # d: x axis and histogram bins (ms); samples outside are not drawn
+BIN_BOOT = 5                              # bootstrap: histogram bins (ms)
+XLIM_BOOT = (115, 235)                    # x axis (ms); samples outside are not drawn
+XLABEL = {'frac_off': 'Total Off time (ms)', 'longest_off': 'Longest Off period (ms)'}
 
 
 def letter(ax, txt, x=-0.3, y=1.04):
@@ -40,51 +42,74 @@ def weights_panel(a, glmm, weights):
     a.set_xlabel(r'$\beta$ weight')
 
 
-def draw(single_dip, glmm, weights, tau):
-    """single_dip: {model: (dip lengths, trials, memory held)}; glmm, weights: behaviour.glmm; tau:
-    behaviour.fit_tau."""
-    plt.rcParams.update({'xtick.minor.size': 1.5})
-    FW, FH, SIDE, BOT = 7.2, 1.95, 1.12, 0.48
-    fig = plt.figure(figsize=(FW, FH))
-    sx, a, bx, dx = (fig.add_axes([x0 / FW, BOT / FH, SIDE / FW, SIDE / FH]) for x0 in (0.55, 2.72, 4.37, 6.0))
-    # a: single-dip test, both models (no read-out)
+def single_dip_panel(ax, single_dip):
+    """Memory held against the length of one imposed silence, both models (no read-out)."""
     for (model, (L, n, held)), col in zip(single_dip.items(), (INK, C_STP)):
         lo, hi = wilson(held, n)
-        sx.fill_between(L, lo, hi, color=col, alpha=0.18, lw=0)
-        sx.plot(L, held / n, '-', color=col, lw=1.2)
-    sx.set_xlim(0, L.max()); sx.set_xticks([0, L.max() / 2, L.max()]); sx.set_ylim(0, 1.03)
-    sx.set_yticks([0, 0.5, 1], ['0', '', '1']); sx.yaxis.labelpad = 1
-    sx.set_xlabel('Silence duration (ms)'); sx.set_ylabel('Fraction memory held')
-    sx.set_title('Model prediction', fontsize=8, pad=4)
-    xa = sx.get_yaxis_transform()                              # x in axes fraction, y in data
+        ax.fill_between(L, lo, hi, color=col, alpha=0.18, lw=0)
+        ax.plot(L, held / n, '-', color=col, lw=1.2)
+    ax.set_xlim(0, L.max()); ax.set_xticks([0, L.max() / 2, L.max()]); ax.set_ylim(0, 1.03)
+    ax.set_yticks([0, 0.5, 1], ['0', '', '1']); ax.yaxis.labelpad = 1
+    ax.set_xlabel('Silence duration (ms)'); ax.set_ylabel('Fraction memory held')
+    ax.set_title('Model prediction', fontsize=8, pad=4)
+    xa = ax.get_yaxis_transform()                              # x in axes fraction, y in data
     for (model, _), col, x, y, ha in zip(single_dip.items(), (INK, C_STP), (0.45, 0.98), (0.45, 0.92), ('left', 'right')):
-        sx.text(x, y, f'{model.upper()} model', color=col, fontsize=7, ha=ha, va='center' if ha == 'left' else 'top',
+        ax.text(x, y, f'{model.upper()} model', color=col, fontsize=7, ha=ha, va='center' if ha == 'left' else 'top',
                 transform=xa)
-    letter(sx, 'a')
-    weights_panel(a, glmm, weights)                            # b
-    letter(a, 'b', x=-0.88)
-    # c: fraction correct against Off time, data and the best-fitting NMDA model
-    t = tau
-    k, n, cen = t['k'], t['n'], t['bin_ms']
-    pk = k / n
-    lo, hi = wilson(k, n)
-    bx.plot(cen, t['p_correct_model'], color=C_FIT, lw=1.2)
-    bx.errorbar(cen, pk, yerr=[pk - lo, hi - pk], fmt='o', ms=3, color=INK, elinewidth=0.6, capsize=0)
+
+
+def error_panel(ax, fit, off):
+    """Error rate per bin of an Off measure: the monkeys and the best-fitting NMDA model (behaviour.fit_tau)."""
+    n, cen = fit['n'], fit['bin_ms']
+    pe = 1 - fit['k'] / n
+    hi, lo = (1 - v for v in wilson(fit['k'], n))              # of the error rate
+    ax.plot(cen, 1 - fit['p_correct_model'], color=C_FIT, lw=1.2)
+    ax.errorbar(cen, pe, yerr=[pe - lo, hi - pe], fmt='o', ms=3, color=INK, elinewidth=0.6, capsize=0)
     xmax = cen[-1] + (cen[1] - cen[0]) / 2                     # the delay window (ms)
-    bx.set_xlim(0, xmax); bx.set_xticks(np.linspace(0, xmax, 4))
-    limits(bx, 'y', 0.85, 1, np.r_[lo, hi, t['p_correct_model']], [0.85, 0.9, 0.95, 1], ['', '0.9', '', '1'])
-    bx.set_xlabel('Total Off time (ms)'); bx.set_title('Fraction correct', fontsize=8, pad=4)
-    bx.text(1 / 30, 0.24, 'Monkeys', fontsize=6.5, color=INK, transform=bx.transAxes)
-    bx.text(1 / 30, 0.08, rf"NMDA, $\tau_N$ = {float(t['tau']):.0f} ms", fontsize=6.5, color=C_FIT, transform=bx.transAxes)
-    letter(bx, 'c')
-    # d: bootstrap over sessions
-    lo95, med, hi95 = np.percentile(t['boot'], (2.5, 50, 97.5))
-    dx.hist(t['boot'], bins=np.arange(XLIM_D[0], XLIM_D[1] + 1, BIN_D), color=C_FIT, alpha=0.8, lw=0)
-    dx.set_xlim(*XLIM_D)
+    ax.set_xlim(0, xmax); ax.set_xticks(np.linspace(0, xmax, 4))
+    limits(ax, 'y', 0, 0.15, [lo, hi], [0, 0.05, 0.1, 0.15], ['0', '', '0.1', ''])
+    ax.set_xlabel(XLABEL[off]); ax.set_ylabel('Error rate', labelpad=1)
+    ax.text(1 / 30, 0.17, 'Monkeys', fontsize=6.5, color=INK, transform=ax.transAxes)
+    ax.text(1 / 30, 0.05, rf"NMDA, $\tau_N$ = {float(fit['tau']):.0f} ms", fontsize=6.5, color=C_FIT,
+            transform=ax.transAxes)
+
+
+def bootstrap_panel(ax, fit):
+    """Best tau_N of each bootstrap sample over sessions."""
+    lo95, med, hi95 = np.percentile(fit['boot'], (2.5, 50, 97.5))
+    ax.hist(fit['boot'], bins=np.arange(XLIM_BOOT[0], XLIM_BOOT[1] + 1, BIN_BOOT), color=C_FIT, alpha=0.8, lw=0)
+    ax.set_xlim(*XLIM_BOOT)
     for x in (lo95, hi95):
-        dx.axvline(x, color=C_FIT, lw=0.6, ls=(0, (1, 1.5)))
-    dx.axvline(med, color=INK, lw=0.6, ls=(0, (3, 2)))
-    dx.set_xticks([lo95, med, hi95], [f"{x:.0f}" for x in (lo95, med, hi95)], rotation=45)   # rotated: 2 are close
-    dx.set_xlabel(r'Best $\tau_N$ (ms)', labelpad=2); dx.set_title('Bootstrap samples', fontsize=8, pad=4)
-    letter(dx, 'd')
+        ax.axvline(x, color=C_FIT, lw=0.6, ls=(0, (1, 1.5)))
+    ax.axvline(med, color=INK, lw=0.6, ls=(0, (3, 2)))
+    ax.set_xticks([lo95, med, hi95], [f"{x:.0f}" for x in (lo95, med, hi95)], rotation=45)   # rotated: 2 are close
+    ax.set_xlabel(r'Best $\tau_N$ (ms)', labelpad=2); ax.set_title('Bootstrap samples', fontsize=8, pad=4)
+
+
+def misfit_panel(ax, misfit, title='Fit to On/Off states'):
+    """Misfit to the On/Off statistics of both models refitted at each time constant, minus that of the NMDA model with
+    tau_N = 150 ms (misfit: model, tau_ms, d_misfit, sem)."""
+    ax.axhline(0, color=GREY, ls=(0, (3, 2)), lw=0.6, zorder=0)
+    for model, col in (('stp', C_STP), ('nmda', INK)):
+        m = misfit[misfit.model == model].sort_values('tau_ms')
+        ax.errorbar(m.tau_ms, m.d_misfit, m['sem'], fmt='-o', ms=3, color=col, lw=1.2, elinewidth=0.6, capsize=0)
+    ax.set_ylim(-0.4, 8); ax.set_yticks([0, 2, 4, 6, 8])
+    ax.set_xscale('log'); ax.set_xlim(60, 3800); ax.set_xticks([75, 150, 500, 1500], ['75', '150', '500', '1500'])
+    ax.minorticks_off()
+    ax.set_xlabel('Time constant (ms)'); ax.set_ylabel(r'$\Delta$ misfit', labelpad=1)
+    ax.set_title(title, fontsize=8, pad=4)
+    ax.text(0.04, 0.96, 'STP model', color=C_STP, fontsize=7, va='center', transform=ax.transAxes)
+    ax.text(0.04, 0.87, 'NMDA model', color=INK, fontsize=7, va='center', transform=ax.transAxes)
+
+
+def draw(glmm, weights, tau, misfit):
+    """glmm, weights: behaviour.glmm with the longest Off period; tau: behaviour.fit_tau(off='longest_off'); misfit:
+    results/ratemodel/misfit_tau.csv, fits to the On/Off statistics alone."""
+    FW, FH, SIDE, BOT = 7.2, 1.95, 1.12, 0.48
+    fig = plt.figure(figsize=(FW, FH))
+    a, b, c, d = (fig.add_axes([x0 / FW, BOT / FH, SIDE / FW, SIDE / FH]) for x0 in (1.2, 2.82, 4.32, 6.0))
+    weights_panel(a, glmm, weights); letter(a, 'a', x=-0.98)
+    error_panel(b, tau, 'longest_off'); letter(b, 'b')
+    bootstrap_panel(c, tau); letter(c, 'c')
+    misfit_panel(d, misfit); letter(d, 'd')
     return fig
