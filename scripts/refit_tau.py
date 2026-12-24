@@ -154,8 +154,14 @@ def refine(kind, model, tau):
     ends, w = [], 0.12 * (hi - lo)
     for i, q in enumerate(first):
         x0 = np.clip(pool[q], lo + 1e-6, hi - 1e-6)
-        r = run_bads(f, x0, lo, hi, np.maximum(lo, x0 - w), np.minimum(hi, x0 + w), N_REFINE, i + 1)
-        ends += [np.ravel(r['x']), x0]
+
+        def run():
+            r = run_bads(f, x0, lo, hi, np.maximum(lo, x0 - w), np.minimum(hi, x0 + w), N_REFINE, i + 1)
+            return dict(x=np.ravel(r['x']).tolist(), calls=calls[0])
+
+        done = cached(f'refine_{kind}_{model}_{tau}_{i}', run)                 # kept, so that a stopped run can go on
+        calls[0] = done['calls']
+        ends += [np.array(done['x']), x0]
     return sorted([test(model, tau, x, 9 * 10**8) for x in ends], key=score)          # the best first
 
 
