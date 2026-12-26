@@ -9,8 +9,9 @@ For each model and time constant (TAUS), with the compiled model (nmdaint/fastmo
    statistics alone. Both start from the 2 best sets at every time constant of the same model and its published fit,
    compared at this time constant; the best 3 are refined with 150 evaluations of 4,000 trials each. The starting sets
    of 'onoff' include those of 'joint'.
-4. misfit: On/Off misfit of every fit on new seeds, relative to the NMDA model with tau_N = 150 ms, with a bootstrap
-   over sessions within each monkey (fits fixed, the same resamples and seeds for all fits).
+4. misfit: On/Off misfit of every fit on new seeds, divided by that of the NMDA model with tau_N = 150 ms, with its
+   s.e.m. and 95% interval: bootstrap over sessions within each monkey (fits fixed, the same resamples and seeds for
+   all fits) and simulation noise.
 
 Writes results/ratemodel/refits_tau.csv (the parameters) and misfit_tau.csv (the misfits).
 
@@ -33,7 +34,7 @@ CONDITIONS = [(m, t) for m in TAUS for t in TAUS[m]]
 MIN_GAIN = 20                 # joint fits: log-likelihood gain of the errors above which there is no penalty
 N_STARTS, N_SEARCH, N_REFINE = 3, 1000, 150      # searches per condition; evaluations per search and per refinement
 N_TEST = 2112
-N_BOOT, N_SEEDS = 5000, 6     # step 4
+N_BOOT, N_SEEDS = 5000, 12    # step 4
 N_JOBS = 4
 
 
@@ -209,18 +210,19 @@ def misfits(model, tau, theta, seed, data):
 
 def misfit_table():
     fits, data, rows = pd.read_csv(paths.results('ratemodel', 'refits_tau.csv')), resampled_data(), []
-    for (kind, seed0) in (('onoff', 12 * 10**8), ('joint', 9 * 10**8)):
+    for kind in ('onoff', 'joint'):
         F = fits[fits.fit == kind]
-        L = Parallel(N_JOBS)(delayed(misfits)(r.model, r.tau_ms, {k: r[k] for k in fit.BOUNDS[r.model]}, seed0 + s, data)
+        L = Parallel(N_JOBS)(delayed(misfits)(r.model, r.tau_ms, {k: r[k] for k in fit.BOUNDS[r.model]}, 15 * 10**8 + s, data)
                              for _, r in F.iterrows() for s in range(N_SEEDS))
         L = np.array(L).reshape(len(F), N_SEEDS, -1)
         ref = L[np.flatnonzero((F.model == 'nmda') & (F.tau_ms == 150))[0]]
         for (_, r), x in zip(F.iterrows(), L):
-            d = x - ref
-            boot = d.mean(0)[1:]
-            sem = np.hypot(boot.std(), d[:, 0].std(ddof=1) / N_SEEDS ** 0.5)       # sessions and simulation seeds
+            ratio = x.mean(0) / ref.mean(0)                                        # all sessions, then the resamples
+            noise = (x - ref)[:, 0].std(ddof=1) / N_SEEDS ** 0.5 / ref[:, 0].mean()                 # simulation seeds
+            boot = ratio[1:] + noise * np.random.default_rng(1).standard_normal(N_BOOT)
             lo, hi = np.percentile(boot, (2.5, 97.5))
-            rows.append(dict(fit=kind, model=r.model, tau_ms=r.tau_ms, misfit=x[:, 0].mean(), d_misfit=d[:, 0].mean(), sem=sem, ci_lo=lo, ci_hi=hi))
+            rows.append(dict(fit=kind, model=r.model, tau_ms=r.tau_ms, misfit=x[:, 0].mean(), ratio=ratio[0],
+                             sem=np.hypot(ratio[1:].std(), noise), ci_lo=lo, ci_hi=hi))
     out = pd.DataFrame(rows).round(4)
     out.to_csv(paths.results('ratemodel', 'misfit_tau.csv'), index=False)
     print(out.to_string(index=False))

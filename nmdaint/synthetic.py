@@ -22,7 +22,7 @@ from . import decoder, onoff, ratemodel, readout
 from .onoff import STEP, WIN
 
 N_UNITS, F_TUNED, N_PER_CUE, GAIN_SD = 330, 0.3, 70, 0.1
-LEVELS = {'weak': 3.3, 'medium': 4.8, 'strong': 8.3}          # tuning k (Hz at a pool rate of 50 Hz)
+LEVELS = {'weak': 2.1, 'medium': 3.0, 'strong': 5.2}          # tuning k (Hz at a pool rate of 50 Hz)
 TARGETS = {'weak': 'rand 20', 'medium': 'all', 'strong': 'top 20'}   # the data's decoder each level is matched to
 N_SESSIONS = 8
 GRID = 10 ** np.linspace(-3, 0, 25)

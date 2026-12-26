@@ -4,7 +4,7 @@ Loss (readout.loss on 792 simulated trials) + 2e4 x max(0, 0.98 - memory correct
 direct search (BADS; Acerbi & Ma 2017; PyBADS, Singh & Acerbi 2024). Every evaluation simulates with a new seed and
 BADS treats the loss as noisy. Six parameters within BOUNDS: the recurrent strength w_s, the noise sigma, and the
 rate, mean length, gamma shape and depth of the dips. The slow time constant is fixed (ratemodel.FIXED: NMDA
-tau_N = 150 ms, facilitation tau_f = 1.5 s). The STP model is fitted with 1 s before the cue and a penalty
+tau_N = 100 ms, facilitation tau_f = 1.5 s). The STP model is fitted with 1 s before the cue and a penalty
 2e4 x max(0, P(spontaneous activity before the cue) - 0.02)^2, which excludes parameters where facilitation at
 rest ignites the pools without a cue.
 """

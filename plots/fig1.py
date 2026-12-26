@@ -106,8 +106,9 @@ def draw(e, lengths, gains, quiet, cue_dur, r_max):
                    textcoords=xa, arrowprops=dict(arrowstyle='-|>', color=INK, lw=0.6, mutation_scale=5), annotation_clip=False)
         a.text(quiet + dx * span * 180 / 2800, 1.06, label, transform=xa, fontsize=7.5, va='center', ha='left' if dx > 0 else 'right')
     mid = (t > quiet / 2 - 100) & (t < quiet / 2 + 100)       # labels in the middle of the delay without dips
-    a.text(quiet / 2, e['sc'][mid].max() + 0.04, 'NMDA, cued pool', fontsize=7.5, ha='center', va='bottom')
-    a.text(quiet / 2, e['rc'][mid].min() / r_max - 0.04, 'Rate, cued pool', fontsize=7.5, ha='center', va='top')
+    low, high = sorted([(e['sc'][mid], 'NMDA, cued pool'), (e['rc'][mid] / r_max, 'Rate, cued pool')], key=lambda v: v[0].mean())
+    a.text(quiet / 2, high[0].max() + 0.04, high[1], fontsize=7.5, ha='center', va='bottom')
+    a.text(quiet / 2, low[0].min() - 0.04, low[1], fontsize=7.5, ha='center', va='top')
     a.text(quiet / 2, 0.03, 'Uncued pool', color=C_UN, fontsize=7.5, ha='center', va='bottom')
     for lab, v, c in (('Off', -1, C_OFF), ('On', 1, C_ON)):  # the first Off state, the first On state with dips
         first = [(a0, b0) for a0, b0 in onoff.runs(state == v) if v == -1 or tz[a0] > quiet][:1]

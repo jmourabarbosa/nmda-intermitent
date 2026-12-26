@@ -11,7 +11,8 @@ DPI = 300
 STATS = {'longest_off': 'Longest Off', 'n_off': '# Off states', 'end_off': 'Ends Off',
          'prev_error': 'Previous unrewarded'}
 BIN_BOOT = 5                              # bootstrap: histogram bins (ms)
-XLIM_BOOT = (115, 235)                    # x axis (ms); samples outside are not drawn
+XLIM_BOOT = (75, 195)                     # x axis (ms); samples outside are not drawn
+TAU_MAX = 1500                            # misfit panel: longest time constant drawn (ms)
 
 
 def letter(ax, txt, x=-0.3, y=1.04):
@@ -85,28 +86,28 @@ def bootstrap_panel(ax, fit):
     ax.set_xlabel(r'Best $\tau_N$ (ms)', labelpad=2); ax.set_title('Bootstrap samples', fontsize=8, pad=4)
 
 
-def misfit_panel(ax, misfit, title='Fit to On/Off states'):
-    """Misfit to the On/Off statistics of both models refitted at each time constant, minus that of the NMDA model with
-    tau_N = 150 ms (misfit: model, tau_ms, d_misfit, sem)."""
-    ax.axhline(0, color=GREY, ls=(0, (3, 2)), lw=0.6, zorder=0)
+def misfit_panel(ax, misfit, title='Fit to On/Off and errors'):
+    """Misfit to the On/Off statistics of both models refitted at each time constant up to TAU_MAX, relative to that of
+    the NMDA model with tau_N = 150 ms, +- s.e.m. (misfit: model, tau_ms, ratio, sem)."""
+    ax.axhline(1, color=GREY, ls=(0, (3, 2)), lw=0.6, zorder=0)
     for model, col in (('stp', C_STP), ('nmda', INK)):
-        m = misfit[misfit.model == model].sort_values('tau_ms')
-        ax.errorbar(m.tau_ms, m.d_misfit, m['sem'], fmt='-o', ms=3, color=col, lw=1.2, elinewidth=0.6, capsize=0)
-    ax.set_ylim(-0.4, 8); ax.set_yticks([0, 2, 4, 6, 8])
-    ax.set_xscale('log'); ax.set_xlim(60, 3800); ax.set_xticks([75, 150, 500, 1500], ['75', '150', '500', '1500'])
-    ax.minorticks_off()
-    ax.set_xlabel('Time constant (ms)'); ax.set_ylabel(r'$\Delta$ misfit', labelpad=1)
+        m = misfit[(misfit.model == model) & (misfit.tau_ms <= TAU_MAX)]
+        ax.fill_between(m.tau_ms, m.ratio - m['sem'], m.ratio + m['sem'], color=col, alpha=0.18, lw=0)
+        ax.plot(m.tau_ms, m.ratio, '-o', ms=2.5, color=col, lw=1.2, clip_on=False)
+    ax.set_yscale('log'); ax.set_ylim(0.9, 3.6); ax.set_yticks([1, 2, 3], ['1x', '2x', '3x'])
+    ax.set_xlim(0, TAU_MAX); ax.set_xticks([150, 500, 1000, 1500]); ax.minorticks_off()
+    ax.set_xlabel('Time constant (ms)'); ax.set_ylabel('Relative misfit', labelpad=1)
     ax.set_title(title, fontsize=8, pad=4)
-    ax.text(0.04, 0.96, 'STP model', color=C_STP, fontsize=7, va='center', transform=ax.transAxes)
-    ax.text(0.04, 0.87, 'NMDA model', color=INK, fontsize=7, va='center', transform=ax.transAxes)
+    ax.text(0.22, 0.95, 'STP model', color=C_STP, fontsize=7, va='center', transform=ax.transAxes)
+    ax.text(0.22, 0.84, 'NMDA model', color=INK, fontsize=7, va='center', transform=ax.transAxes)
 
 
 def draw(glmm, weights, tau, misfit):
     """glmm, weights: behaviour.glmm with the longest Off period; tau: behaviour.fit_tau; misfit:
-    results/ratemodel/misfit_tau.csv, fits to the On/Off statistics alone."""
+    results/ratemodel/misfit_tau.csv, fits to the On/Off statistics and the errors."""
     FW, FH, SIDE, BOT = 7.2, 1.95, 1.12, 0.48
     fig = plt.figure(figsize=(FW, FH))
-    a, b, c, d = (fig.add_axes([x0 / FW, BOT / FH, SIDE / FW, SIDE / FH]) for x0 in (1.2, 2.82, 4.32, 6.0))
+    a, b, c, d = (fig.add_axes([x0 / FW, BOT / FH, SIDE / FW, SIDE / FH]) for x0 in (1.2, 2.8, 4.28, 5.92))
     weights_panel(a, glmm, weights); letter(a, 'a', x=-0.98)
     error_panel(b, tau); letter(b, 'b')
     bootstrap_panel(c, tau); letter(c, 'c')
