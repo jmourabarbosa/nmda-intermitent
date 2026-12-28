@@ -1,5 +1,6 @@
 """python sbi_plots.py [TAG]: NMDA and STP side by side, from the outputs of sbi_run.py in cache/sbi/. Writes
-cache/sbi/tau[_TAG].png (time constant per session, monkey and pooled), ppc[_TAG].png (On/Off statistics) and errors[_TAG].png."""
+cache/sbi/tau[_TAG].png (time constant per session, monkey and pooled), ppc[_TAG].png (On/Off statistics) and errors[_TAG].png.
+python sbi_plots.py group: the inference on the mean of the sessions (sbi_group.py), cache/sbi/group.png."""
 import os
 import sys
 
@@ -91,7 +92,39 @@ def errors():
     fig.tight_layout(), fig.savefig(paths.cache('sbi', f'errors{tag}.png'))
 
 
+def group():
+    import sbi_group as G
+    fig, ax = plt.subplots(2, 4, figsize=(16, 7))
+    x, se = 20 * S.EDGES, np.sqrt(np.diag(G.COV))
+    for r, m, c, name in zip(ax, NAME, ('#2a78d6', '#eb6834'), ('NMDA', 'facilitation')):
+        d, lim = np.load(paths.cache('sbi', f'groupfinal_{m}.npz')), list(S.PRIOR[m].values())[0]
+        tau = d['samples'][:, 0]
+        lo, md, hi = np.exp(np.percentile(tau, (2.5, 50, 97.5)))
+        r[0].hist(np.exp(tau), np.exp(np.linspace(*np.log(lim), 36)), color=c, alpha=.6, density=False, weights=np.full(len(tau), 1 / len(tau)))
+        r[0].axvline(md, color='#333333', lw=1.5), r[0].axvspan(lo, hi, color='#999999', alpha=.2, lw=0)
+        r[0].set(title=f'{NAME[m]}: posterior, {md:.0f} ms ({lo:.0f}-{hi:.0f})', ylabel='fraction of samples')
+        p = d['profile']
+        r[1].plot(np.exp(d['direct'][:, 0]), G.misfit(d['directx']), 'o', color='#999999', ms=4, label='existing fits (I_0 fixed)')
+        r[1].errorbar(d['taus'], p.mean(0), p.std(0, ddof=1) / 2 ** .5, fmt='o-', color=c, ms=5, label='best fit found here')
+        r[1].set(title='best On/Off misfit at each time constant', ylabel='misfit (low: good)', ylim=(0, 6)), r[1].legend(fontsize=8)
+        for a in r[:2]:
+            t = [t for t in (20, 50, 100, 200, 400, 800, 1500, 3000) if lim[0] <= t <= lim[1]]
+            a.set(xscale='log', xlim=(lim[0] * .93, lim[1] * 1.07), xlabel=f'{name} time constant (ms)'), a.set_xticks(t, t), a.minorticks_off()
+        ok = np.isfinite(d['x']).all(1)
+        q, b = d['x'][ok], d['bestx'].mean(0)[np.nanargmin(p.mean(0))]
+        for k, st in enumerate(('On', 'Off')):
+            i = slice(6 + 11 * k, 17 + 11 * k)
+            r[2 + k].fill_between(x, *np.percentile(q[:, i], (2.5, 97.5), axis=0), color=c, alpha=.25, lw=0, label='posterior samples, 95%')
+            r[2 + k].plot(x, b[i], color=c, lw=2, label=f'best fit ({d["taus"][np.nanargmin(p.mean(0))]:.0f} ms)')
+            r[2 + k].errorbar(x, G.obs[i], 1.96 * se[i], fmt='o', color='#333333', ms=4, lw=1, label='data, 95%')
+            r[2 + k].set(title=f'{st} lengths', xlabel='length from (ms)', ylabel='sqrt(fraction)', xscale='log', ylim=(0, None))
+            r[2 + k].set_xticks((40, 100, 200, 600), (40, 100, 200, 600)), r[2 + k].minorticks_off()
+        r[2].legend(fontsize=8)
+    fig.tight_layout(), fig.savefig(paths.cache('sbi', 'group.png'))
+
+
 if __name__ == '__main__':
+    if tag == '_group': sys.exit(group())
     if models('samples', '.npz'): tau()
     if models('ppc', '.npz'): ppc()
     if models('errors', '.csv'): errors()
