@@ -17,7 +17,7 @@ from nmdaint import paths
 
 a = argparse.ArgumentParser()
 a.add_argument('task'), a.add_argument('model', choices=('nmda', 'stp')), a.add_argument('n', type=int, nargs='?')
-a.add_argument('--tag', default=''), a.add_argument('--half', action='store_true'), a.add_argument('--seeds', type=int, default=1)
+a.add_argument('--tag', default=''), a.add_argument('--without', default=''), a.add_argument('--half', action='store_true'), a.add_argument('--seeds', type=int, default=1)
 a.add_argument('--min_held', type=float, default=S.MIN_HELD), a.add_argument('--drop', default=''), a.add_argument('--net', default='maf')
 a = a.parse_args()
 torch.set_num_threads(1)                                               # small networks: more threads only compete
@@ -218,12 +218,15 @@ if task == 'errors':                                                   # errors 
         P.append(np.load(f)['p'])
         print('session', i + 1, flush=True)
     P = np.array(P)
+    use = ~np.isnan(P).all((1, 2))                                     # a decoding strength the read-out cannot reach gives no prediction
+    use[[int(i) for i in a.without.split(',') if i]] = False
+    print('sessions left out', *names[~use])
+    P, K, N = P[use], K[use], N[use]
     k, n = K.sum(0), N.sum(0)
     ll = lambda p: (k * np.log(p) + (n - k) * np.log(1 - p)).sum()
     pooled = lambda p: (p * N).sum(0) / n                                # predicted P(correct) per bin, all sessions
     sat, flat = ll(k / n), ll(pooled((K.sum(1) / N.sum(1))[:, None]))
     r2 = [1 - (sat - ll(pooled(P[:, j]))) / (sat - flat) for j in range(n_draws)]
-    print('sessions without a usable sample', int(np.isnan(P).all((1, 2)).sum()))
     print('error R2: posterior mean', round(1 - (sat - ll(pooled(np.nanmean(P, 1)))) / (sat - flat), 2), '| single draws: median, 95%', np.nanpercentile(r2, (50, 2.5, 97.5)).round(2))
     pd.DataFrame(dict(bin=range(S.B.NB), trials=n, error=1 - k / n, predicted=1 - pooled(np.nanmean(P, 1)), flat=1 - pooled((K.sum(1) / N.sum(1))[:, None]),
                       **dict(zip(('lo', 'hi'), np.nanpercentile([1 - pooled(P[:, j]) for j in range(n_draws)], (2.5, 97.5), axis=0))))).to_csv(FILE('errors') + '.csv', index=False)
