@@ -1,4 +1,5 @@
 """The rate models as simulators for the sbi package: parameters -> On/Off statistics of one session (all units)."""
+import functools
 import sys
 from unittest.mock import MagicMock
 
@@ -40,11 +41,28 @@ def summary(stats, hist, mu, n):
     return np.r_[[stats[k] for k in readout.LOSS_SCALE], *[np.sqrt(q / max(q.sum(), 1)) for q in h], mu, np.log(n)]
 
 
+@functools.cache
+def noise_factor(nw):
+    """Matrix that gives white noise the measured autocorrelation of the shuffled decoders (sbi_noise.py; mean of sessions)."""
+    r = pd.read_csv(paths.results('recordings', 'shuffle_acf.csv')).groupby('lag_ms').acf.mean().values[:nw]
+    w, V = np.linalg.eigh(r[np.abs(np.subtract.outer(np.arange(nw), np.arange(nw)))])
+    return (V * np.sqrt(np.maximum(w, 0))).T.astype(np.float32)
+
+
+def noise(n, nw, seed):
+    """As fastmodel.noise, with Gaussian noise of the measured autocorrelation: the trials' own noise, mean and SD of their
+    30 shuffles, and the shuffles. (fastmodel: overlapping windows plus an offset, smoother than the data's, with too few
+    short On states.)"""
+    e = np.random.default_rng(seed).standard_normal((n, readout.N_SHUFF + 1, nw), np.float32) @ noise_factor(nw)
+    q = e[:, 1:].astype(float)
+    return e[:, 0].astype(float), q.mean(1), q.std(1, ddof=1), np.ascontiguousarray(e[:, 1:])
+
+
 def simulate(model, theta, mu, n, seed):
     """n trials read out with the gain that gives decoding strength mu: summary vector (NaN if the memory is not held or
     starts without a cue), per trial the longest Off period and memory held."""
     p = params(model, theta)
-    v, stp, rho = np.array([float(p[k]) for k in fm.ORDER]), model == 'stp', readout.noise_share()['all']
+    v, stp = np.array([float(p[k]) for k in fm.ORDER]), model == 'stp'
     bad = np.full(len(readout.LOSS_SCALE) + 2 * len(EDGES) + 2, np.nan), None, None
     _, held, pre = fm.sim(v, stp, 64, seed)                          # quick look: most prior samples fail here
     if held.astype(bool).mean() < 0.9 or pre.mean() > 0.1:
@@ -52,7 +70,7 @@ def simulate(model, theta, mu, n, seed):
     dw, held, pre = fm.sim(v, stp, n, seed + 1)
     if held.astype(bool).mean() < MIN_HELD or pre.mean() > MAX_SPONT:
         return bad
-    E0, M, SD, AL = fm.noise(n, dw.shape[1], rho, seed + 2)
+    E0, M, SD, AL = noise(n, dw.shape[1], seed + 2)
     mus = np.maximum.accumulate([fm.mu_on(((c * dw + E0 - M) / SD)[:, 60:151].copy()) for c in readout.GAIN_GRID])
     if not mus[0] <= mu <= mus[-1]:
         return bad                                                   # this decoding strength cannot be reached
