@@ -1,0 +1,194 @@
+"""python sbi_group.py fit|final nmda|stp: inference on the mean On/Off statistics of the sessions, with a synthetic (Gaussian) likelihood.
+fit: rounds of simulations. Networks learn the statistics, and whether the memory is held, from the parameters; every round
+adds simulations at posterior samples and at the best parameters of every time constant. The first round starts from usable
+sets of sbi_run.py and the direct fits (refits_tau.csv).
+final: posterior samples simulated anew and reweighted by their real likelihood; best fit per time constant; calibration.
+Likelihood: data = model + sampling error of the sessions' mean (bootstrap within monkeys) + model error, with the relative
+sizes of readout.loss and an unknown scale s, inferred with the parameters."""
+import os
+import sys
+
+import numpy as np
+import pandas as pd
+import torch
+from joblib import Parallel, delayed
+from sbi.inference.posteriors import MCMCPosterior
+from sbi.utils import BoxUniform, mcmc_transform
+from sklearn.neural_network import MLPClassifier, MLPRegressor
+
+import sbi_model as S
+from nmdaint import fit, paths, ratemodel, readout
+
+N_FIRST, N_ROUND, ROUNDS, N = 2400, 1200, 4, 1000                      # simulations (first round, others), rounds, trials
+LOG_S = np.log((0.05, 3.0))                                            # model error, in units of the misfit (readout.loss)^(1/2)
+W = np.r_[6 * np.array(list(readout.LOSS_SCALE.values())) ** 2, np.full(22, 1 / 50)]       # misfit = sum((x - data)^2 / W)
+T = lambda a: torch.as_tensor(np.asarray(a), dtype=torch.float32)
+xo, _, monkey = S.observed()
+MU = xo[:, 28].mean()
+obs = xo[:, :28].mean(0)
+
+
+def session_cov(n=5000):
+    rng = np.random.default_rng(0)
+    b = [xo[np.concatenate([rng.choice(np.flatnonzero(monkey == g), (monkey == g).sum()) for g in np.unique(monkey)]), :28].mean(0) for _ in range(n)]
+    return np.cov(np.array(b).T)
+
+
+COV = session_cov()
+EIG = np.linalg.eigh(COV / np.sqrt(W) / np.sqrt(W)[:, None])
+misfit = lambda x, o=obs: ((x - o) ** 2 / W).sum(-1)
+
+
+def loglik(x, logs, o=obs):
+    """log N(o; x, COV + s^2 W) for each row; all covariances diagonal in the same basis."""
+    v = np.maximum(EIG[0], 0) + np.exp(2 * np.asarray(logs))[:, None]
+    return -0.5 * ((((x - o) / np.sqrt(W)) @ EIG[1]) ** 2 / v + np.log(v)).sum(1)
+
+
+def simulate(model, thetas, seed, n=N):
+    return np.array(Parallel(4)(delayed(lambda t, s: S.simulate(model, t, MU, n, s)[0])(t, seed + 10 * i) for i, t in enumerate(thetas)))[:, :28]
+
+
+def direct_fits(model):
+    r = pd.read_csv(paths.results('ratemodel', 'refits_tau.csv'))
+    r = r[r.model == model]
+    out = []
+    for q in r.to_dict('records'):
+        p = {**ratemodel.params(model), **{k: q[k] for k in fit.BOUNDS[model]}, 'tau_N' if model == 'nmda' else 'tau_f': q['tau_ms']}
+        out.append([np.log(p[k]) if k in S.LOG else p[k] for k in S.PRIOR[model]])
+    return np.array(out)
+
+
+class Emulator:
+    def __init__(self, model, theta, x):
+        self.lo, self.hi = S.limits(model)
+        ok = np.isfinite(x).all(1)
+        z = self.z(theta)
+        self.m, self.sd = x[ok].mean(0), x[ok].std(0)
+        y = (x[ok] - self.m) / np.sqrt(W)
+        run = lambda f, *a: f.fit(*a)
+        nets = Parallel(4)([delayed(run)(MLPRegressor(hidden_layer_sizes=(128, 128), activation='tanh', alpha=1e-3, early_stopping=True, n_iter_no_change=30, max_iter=1500, random_state=k),
+                                         z[ok], y) for k in range(6)]
+                           + [delayed(run)(MLPClassifier(hidden_layer_sizes=(64, 64), alpha=1e-2, early_stopping=True, max_iter=1000, random_state=k), z, ok) for k in range(2)])
+        self.nets, self.valid = ([[np.array(q) for q in zip(*(getattr(n, a) for n in g))] for a in ('coefs_', 'intercepts_')] for g in (nets[:6], nets[6:]))
+
+    z = lambda self, th: 2 * (np.asarray(th) - self.lo) / (self.hi - self.lo) - 1
+
+    def forward(self, nets, th, f):                                    # all networks of an ensemble at once
+        h = self.z(th)[None]
+        for i, (c, b) in enumerate(zip(*nets)):
+            h = (f(h) if i else h) @ c + b[:, None]
+        return h
+
+    def x(self, th):
+        return self.forward(self.nets, th, np.tanh).mean(0) * np.sqrt(W) + self.m
+
+    def logvalid(self, th):
+        return np.log((1 / (1 + np.exp(-self.forward(self.valid, th, lambda h: np.maximum(h, 0))[..., 0]))).mean(0) + 1e-6)
+
+    def score(self, th):                                               # low: good
+        return misfit(self.x(th)) - self.logvalid(th)
+
+
+def posterior(model, em, o=obs, n=2000, chains=40, seed=0):
+    """samples of the parameters and log s (sbi's slice sampler; uniform prior, memory held)"""
+    torch.manual_seed(seed), torch.set_num_threads(1)
+    prior = BoxUniform(T(np.r_[em.lo, LOG_S[0]]), T(np.r_[em.hi, LOG_S[1]]))
+
+    def potential(th, x_o=None):
+        q = th.detach().numpy().astype(float).reshape(-1, len(em.lo) + 1)
+        inside = ((q[:, :-1] >= em.lo) & (q[:, :-1] <= em.hi)).all(1) & (q[:, -1] >= LOG_S[0]) & (q[:, -1] <= LOG_S[1])
+        return T(np.where(inside, loglik(em.x(q[:, :-1]), q[:, -1], o) + em.logvalid(q[:, :-1]), -1e10))
+
+    post = MCMCPosterior(potential, prior, theta_transform=mcmc_transform(prior), method='slice_np_vectorized', num_chains=chains,
+                         warmup_steps=100, thin=3, init_strategy='resample')
+    return post.sample((n,), x=T(o)[None], show_progress_bars=False).numpy().astype(float)
+
+
+def profile(model, em, theta, x, rng, k=1):
+    """the k best parameter sets of the emulator at each time constant (random search around the best sets so far)"""
+    ok = np.isfinite(x).all(1)
+    base = theta[ok][np.argsort(misfit(x[ok]))[:400]]
+    taus = np.linspace(em.lo[0], em.hi[0], 15)
+    out = []
+    for t in taus:
+        q = np.r_[base, theta[ok][np.argsort(misfit(x[ok]) + 40 * (theta[ok][:, 0] - t) ** 2)[:400]]]
+        for width in (0.1, 0.05, 0.02, 0.01):
+            c = np.clip(np.repeat(q, 10, 0) + width * (em.hi - em.lo) * rng.standard_normal((10 * len(q), len(em.lo))), em.lo, em.hi)
+            c = np.r_[c, q]
+            c[:, 0] = t
+            q = c[np.argsort(em.score(c))[:200]]
+        out.append(q[rng.choice(40, k, replace=False)] if k > 1 else q[:1])
+    return np.exp(taus), np.array(out)
+
+
+def main_fit(model):
+    f, rng = paths.cache('sbi', f'group_{model}.npz'), np.random.default_rng(0)
+    lo, hi = S.limits(model)
+    if os.path.exists(f):
+        d = np.load(f)
+        theta, x, r0 = d['theta'], d['x'], int(d['round'])
+    else:
+        d = np.load(paths.cache('sbi', f'sims_{model}.npz'))
+        ok = np.isfinite(d['x']).all(1)
+        q = d['theta'][ok]
+        near = np.argsort(misfit(d['x'][ok][:, :28]))[:len(q) // 3]
+        F = direct_fits(model)
+        theta = np.r_[q[rng.choice(near, N_FIRST // 3, replace=False)], q[rng.choice(len(q), N_FIRST // 6, replace=False)], F,
+                      np.clip(F[rng.integers(len(F), size=N_FIRST // 2)] + rng.choice((0.03, 0.1), (N_FIRST // 2, 1)) * (hi - lo) * rng.standard_normal((N_FIRST // 2, len(lo))), lo, hi)]
+        x, r0 = simulate(model, theta, 10**6), 0
+        np.savez(f, theta=theta, x=x, round=0)
+    for r in range(r0, ROUNDS + 1):
+        em = Emulator(model, theta, x)
+        s = posterior(model, em)
+        q = np.exp(np.percentile(s[:, 0], (2.5, 50, 97.5))).round()
+        print(f'round {r}: {len(x)} sets, usable {np.isfinite(x).all(1).mean():.2f} | time constant {q} | model error {np.exp(np.median(s[:, -1])):.2f} | best misfit {np.nanmin(misfit(x)):.2f}', flush=True)
+        if r == ROUNDS:
+            break
+        taus, p = profile(model, em, theta, x, rng, 40)
+        new = np.r_[s[rng.choice(len(s), N_ROUND - 600, replace=False), :-1], p.reshape(-1, len(lo))]
+        y = simulate(model, new, 10**6 * (r + 2))
+        ok = np.isfinite(y).all(1)
+        print(f'   new sets usable {ok.mean():.2f} | misfit simulated {np.median(misfit(y[ok])):.2f}, emulator {np.median(misfit(em.x(new[ok]))):.2f}, error of the emulator {np.median(misfit(em.x(new[ok]), y[ok])):.2f}', flush=True)
+        theta, x = np.r_[theta, new], np.r_[x, y]
+        np.savez(f, theta=theta, x=x, round=r + 1)
+
+
+def main_final(model):
+    d = np.load(paths.cache('sbi', f'group_{model}.npz'))
+    theta, x, rng = d['theta'], d['x'], np.random.default_rng(1)
+    em = Emulator(model, theta, x)
+    s = posterior(model, em)
+    q = s[rng.choice(len(s), 600, replace=False)]
+    y = simulate(model, q[:, :-1], 5 * 10**7, 2000)                    # the samples themselves, simulated
+    ok = np.isfinite(y).all(1)
+    lw = np.where(ok, loglik(np.nan_to_num(y), q[:, -1]) - loglik(em.x(q[:, :-1]), q[:, -1]) - em.logvalid(q[:, :-1]), -np.inf)
+    w = np.exp(lw - lw.max())
+    w /= w.sum()
+    k = rng.choice(len(q), 2000, p=w)
+    ci = lambda v: np.exp(np.percentile(v, (50, 2.5, 97.5))).round()
+    print(f'time constant: median, 95% {ci(s[:, 0])} | reweighted by the simulations {ci(q[k, 0])}, effective samples {1 / (w ** 2).sum():.0f} of {len(q)}')
+    print(f'samples that break the constraint {1 - ok.mean():.2f} | misfit of the samples: median {np.median(misfit(y[ok])):.2f}, 95% {np.percentile(misfit(y[ok]), (2.5, 97.5)).round(2)}', flush=True)
+    F = direct_fits(model)
+    yf = simulate(model, F, 6 * 10**7, 4000)
+    print('direct fits, misfit', dict(zip(np.exp(F[:, 0]).round().astype(int).tolist(), misfit(yf).round(2).tolist())), flush=True)
+    taus, p = profile(model, em, theta, x, rng, 6)
+    g = simulate(model, p.reshape(-1, p.shape[-1]), 7 * 10**7, 2000).reshape(*p.shape[:2], 28)
+    L = np.where(np.isfinite(g).all(2), misfit(g), np.inf)
+    best = p[np.arange(15), L.argmin(1)]
+    g2 = np.array([simulate(model, best, 8 * 10**7 + 10**6 * j, 4000) for j in range(2)])        # new seeds: no selection bias
+    prof = misfit(g2)
+    for t, v in zip(taus, prof.T):
+        print(f'best fit at {t:6.0f} ms: misfit {v.mean():.2f} +- {v.std(ddof=1) / 2 ** .5:.2f}')
+    np.savez(paths.cache('sbi', f'groupfinal_{model}.npz'), samples=s, checked=q, x=y, weights=w, taus=taus, profile=prof, best=best, bestx=g2, direct=F, directx=yf)
+    ranks = []                                                         # calibration around the data: truth = posterior samples
+    for j in rng.choice(np.flatnonzero(ok), 40, replace=False):
+        o = y[j] + rng.multivariate_normal(np.zeros(28), COV + np.diag(np.exp(2 * q[j, -1]) * W))
+        ranks.append((o, q[j, 0]))
+    P = Parallel(4)(delayed(posterior)(model, em, o, 300, 20, i) for i, (o, _) in enumerate(ranks))
+    u = np.array([(a[:, 0] < t).mean() for a, (_, t) in zip(P, ranks)])
+    print(f'calibration: truth inside the 95% interval {((u > .025) & (u < .975)).mean():.2f}, inside 50% {((u > .25) & (u < .75)).mean():.2f}, correlation {np.corrcoef([np.median(a[:, 0]) for a in P], [t for _, t in ranks])[0, 1]:.2f}')
+
+
+if __name__ == '__main__':
+    {'fit': main_fit, 'final': main_final}[sys.argv[1]](sys.argv[2])
