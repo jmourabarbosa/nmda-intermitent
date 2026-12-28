@@ -1,4 +1,4 @@
-"""python sbi_run.py simulate|train|check|infer|poolcheck|ppc|errors MODEL [N] [--tag T] [--half] [--min_held H] [--seeds K] [--drop i,j]
+"""python sbi_run.py simulate|train|check|infer|control|poolcheck|ppc|errors MODEL [N] [--tag T] [--half] [--min_held H] [--seeds K] [--drop i,j]
 MODEL: nmda or stp; N: parameter sets to simulate, or posterior samples per session (ppc, errors). train variants, saved
 under --tag: half of the simulations, a stricter memory constraint, an ensemble of K networks, summary features left out."""
 import argparse
@@ -154,6 +154,10 @@ if task == 'infer':
     lo, hi = S.limits(model)
     edge = ((s < lo + 0.05 * (hi - lo)) | (s > hi - 0.05 * (hi - lo))).mean((0, 1))
     print('samples in the outer 10% of the prior range', dict(zip(S.PRIOR[model], edge.round(2))))
+
+if task == 'control':                                                  # for errors --tag prior: usable parameter sets not fitted to the data
+    theta, xo = simulations()[0], S.observed()[0]
+    np.savez(FILE('samples') + '.npz', theta=theta[np.random.default_rng(3).integers(len(theta), size=(len(xo), 2000))])
 
 if task == 'poolcheck':                                                # 25 simulated sessions that share a time constant: is it recovered?
     post, xo = load(), S.observed()[0]
