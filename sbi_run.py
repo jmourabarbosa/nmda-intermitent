@@ -2,8 +2,6 @@
 MODEL: nmda or stp; N: parameter sets to simulate, or posterior samples per session (ppc, errors). train variants, saved
 under --tag: half of the simulations, a stricter memory constraint, an ensemble of K networks, summary features left out."""
 import argparse
-import sys
-from unittest.mock import MagicMock
 
 import numpy as np
 import pandas as pd
@@ -13,19 +11,15 @@ from sbi.diagnostics import check_sbc
 from sbi.inference import NPE, EnsemblePosterior
 from sbi.utils import BoxUniform
 
-try:                                                                   # behaviour.py needs R only for its mixed model, not used here
-    import rpy2.robjects
-except ImportError:
-    sys.modules.update({f'rpy2{m}': MagicMock() for m in ('', '.robjects', '.robjects.conversion')})
-
 import sbi_model as S
-from nmdaint import behaviour as B, paths
+from nmdaint import paths
 
 a = argparse.ArgumentParser()
 a.add_argument('task'), a.add_argument('model', choices=('nmda', 'stp')), a.add_argument('n', type=int, nargs='?')
 a.add_argument('--tag', default=''), a.add_argument('--half', action='store_true'), a.add_argument('--seeds', type=int, default=1)
 a.add_argument('--min_held', type=float, default=S.MIN_HELD), a.add_argument('--drop', default='')
 a = a.parse_args()
+torch.set_num_threads(1)                                               # small networks: more threads only compete
 task, model = a.task, a.model
 SIM = ('part', 'sims')                                                 # shared by all variants of the training
 FILE = lambda name: paths.cache('sbi', f'{name}_{model}' + (f'_{a.tag}' if a.tag and name not in SIM else ''))
@@ -137,7 +131,7 @@ if task == 'infer':
     theta, x = simulations()
     torch.manual_seed(1)
     s = sample(post, xo, 2000)                                         # sessions x samples x parameters
-    np.savez(FILE('samples') + '.npz', theta=s, session=names.astype(str), monkey=monkey.astype(str))
+    np.savez(FILE('samples') + '.npz', theta=s, session=np.array(names, 'U'), monkey=np.array(monkey, 'U'))
     q = np.exp(np.percentile(s[:, :, 0], (50, 2.5, 97.5), axis=1)).round()
     print(pd.DataFrame(dict(session=names, monkey=monkey, tau_median=q[0], lo=q[1], hi=q[2])).to_string(index=False))
     for g in ('A', 'H', 'J', 'all'):
@@ -180,10 +174,10 @@ if task == 'ppc':                                                      # On/Off 
 if task == 'errors':                                                   # errors predicted from the fits to the On/Off states
     n_draws, n_sim = a.n or 40, 2112          # posterior samples per session, trials
     draws, (xo, names, _) = np.load(FILE('samples') + '.npz')['theta'], S.observed()
-    t = B.select(pd.read_csv(paths.results('recordings', 'per_trial.csv'), dtype={'session': str}))
-    b = B.bins(t.longest_off.values)
-    N = np.array([np.bincount(b[t.session == s], minlength=B.NB) for s in names])
-    K = np.array([np.bincount(b[t.session == s], weights=t.correct[t.session == s], minlength=B.NB) for s in names])
+    t = S.B.select(pd.read_csv(paths.results('recordings', 'per_trial.csv'), dtype={'session': str}))
+    b = S.B.bins(t.longest_off.values)
+    N = np.array([np.bincount(b[t.session == s], minlength=S.B.NB) for s in names])
+    K = np.array([np.bincount(b[t.session == s], weights=t.correct[t.session == s], minlength=S.B.NB) for s in names])
     P0 = np.linspace(0.6, 1, 401)[:, None]
 
     def predict(i, j):
@@ -193,9 +187,9 @@ if task == 'errors':                                                   # errors 
             if held is not None:
                 break
         else:
-            return np.full(B.NB, np.nan)
-        bins, h, prev = B.bins(longest), np.empty(B.NB), 1.0
-        for k in range(B.NB):                                          # a bin with few simulated trials leans on the one before
+            return np.full(S.B.NB, np.nan)
+        bins, h, prev = S.B.bins(longest), np.empty(S.B.NB), 1.0
+        for k in range(S.B.NB):                                          # a bin with few simulated trials leans on the one before
             prev = h[k] = (held[bins == k].sum() + 5 * prev) / ((bins == k).sum() + 5)
         p = np.clip(P0 * (h + (1 - h) / 8), 1e-9, 1 - 1e-9)
         return p[(K[i] * np.log(p) + (N[i] - K[i]) * np.log(1 - p)).sum(1).argmax()]
@@ -215,4 +209,5 @@ if task == 'errors':                                                   # errors 
     r2 = [1 - (sat - ll(pooled(P[:, j]))) / (sat - flat) for j in range(n_draws)]
     print('sessions without a usable sample', int(np.isnan(P).all((1, 2)).sum()))
     print('error R2: posterior mean', round(1 - (sat - ll(pooled(np.nanmean(P, 1)))) / (sat - flat), 2), '| single draws: median, 95%', np.nanpercentile(r2, (50, 2.5, 97.5)).round(2))
-    pd.DataFrame(dict(bin=range(B.NB), trials=n, error=1 - k / n, predicted=1 - pooled(np.nanmean(P, 1)))).to_csv(FILE('errors') + '.csv', index=False)
+    pd.DataFrame(dict(bin=range(S.B.NB), trials=n, error=1 - k / n, predicted=1 - pooled(np.nanmean(P, 1)), flat=1 - pooled((K.sum(1) / N.sum(1))[:, None]),
+                      **dict(zip(('lo', 'hi'), np.nanpercentile([1 - pooled(P[:, j]) for j in range(n_draws)], (2.5, 97.5), axis=0))))).to_csv(FILE('errors') + '.csv', index=False)

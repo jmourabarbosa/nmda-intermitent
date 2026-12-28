@@ -1,8 +1,16 @@
 """The rate models as simulators for the sbi package: parameters -> On/Off statistics of one session (all units)."""
+import sys
+from unittest.mock import MagicMock
+
 import numpy as np
 import pandas as pd
 
-from nmdaint import fastmodel as fm, paths, ratemodel, readout
+try:                                                                   # behaviour.py needs R only for its mixed model, not used here
+    import rpy2.robjects
+except ImportError:
+    sys.modules.update({f'rpy2{m}': MagicMock() for m in ('', '.robjects', '.robjects.conversion')})
+
+from nmdaint import behaviour as B, fastmodel as fm, paths, ratemodel, readout
 
 # prior: uniform between these limits; LOG parameters are uniform in their logarithm
 DIPS = dict(dip_rate=(0.5, 12.0), dip_mean=(20.0, 500.0), dip_shape=(0.7, 10.0), dip_depth=(0.0, 1.0),
