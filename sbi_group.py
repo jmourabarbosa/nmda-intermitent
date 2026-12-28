@@ -1,9 +1,10 @@
-"""python sbi_group.py fit|final nmda|stp: inference on the mean On/Off statistics of the sessions, with a synthetic (Gaussian) likelihood.
+"""python sbi_group.py fit|final nmda|stp [wide]: inference on the mean On/Off statistics of the sessions, with a synthetic (Gaussian) likelihood.
 fit: rounds of simulations. Networks learn the statistics, and whether the memory is held, from the parameters; every round
 adds simulations at posterior samples and at the best parameters of every time constant. The first round starts from usable
 sets of sbi_run.py and the direct fits (refits_tau.csv).
 final: posterior samples simulated anew and reweighted by their real likelihood; best fit per time constant; calibration; samples for
 `sbi_run.py errors MODEL --tag group`.
+wide: background input I_0 from 0.5 instead of 1.1; goes on from the simulations of the narrower range (outputs: groupwide).
 Likelihood: data = model + sampling error of the sessions' mean (bootstrap within monkeys) + model error, with the relative
 sizes of readout.loss and an unknown scale s, inferred with the parameters."""
 import os
@@ -21,6 +22,11 @@ import sbi_model as S
 from nmdaint import fit, paths, ratemodel, readout
 
 N_FIRST, N_ROUND, ROUNDS, N = 2400, 1200, 8, 1000                      # simulations (first round, others), rounds, trials
+TAG = ''.join(sys.argv[3:])                                             # '' or 'wide'
+if TAG == 'wide':
+    for q in S.PRIOR.values():
+        q['I_0'] = (0.5, q['I_0'][1])
+    ROUNDS = 5
 LOG_S = np.log((0.05, 3.0))                                            # model error, in units of the misfit (readout.loss)^(1/2)
 W = np.r_[6 * np.array(list(readout.LOSS_SCALE.values())) ** 2, np.full(22, 1 / 50)]       # misfit = sum((x - data)^2 / W)
 T = lambda a: torch.as_tensor(np.asarray(a), dtype=torch.float32)
@@ -124,11 +130,18 @@ def profile(model, em, theta, x, rng, k=1):
 
 
 def main_fit(model):
-    f, rng = paths.cache('sbi', f'group_{model}.npz'), np.random.default_rng(0)
+    f, rng = paths.cache('sbi', f'group{TAG}_{model}.npz'), np.random.default_rng(0)
     lo, hi = S.limits(model)
     if os.path.exists(f):
         d = np.load(f)
         theta, x, r0 = d['theta'], d['x'], int(d['round'])
+    elif TAG:                                                          # the good sets again with I_0 anywhere in the new range, others jittered
+        d = np.load(paths.cache('sbi', f'group_{model}.npz'))
+        good = d['theta'][np.argsort(np.nan_to_num(misfit(d['x']), nan=np.inf))[:1000]]
+        new = np.clip(good[rng.integers(len(good), size=N_FIRST)] + 0.1 * (hi - lo) * rng.standard_normal((N_FIRST, len(lo))), lo, hi)
+        new[:, -1] = rng.uniform(lo[-1], 1.2, N_FIRST)
+        theta, x, r0 = np.r_[d['theta'], new], np.r_[d['x'], simulate(model, new, 9 * 10**6)], 0
+        np.savez(f, theta=theta, x=x, round=0)
     else:
         d = np.load(paths.cache('sbi', f'sims_{model}.npz'))
         ok = np.isfinite(d['x']).all(1)
@@ -156,7 +169,7 @@ def main_fit(model):
 
 
 def main_final(model):
-    d = np.load(paths.cache('sbi', f'group_{model}.npz'))
+    d = np.load(paths.cache('sbi', f'group{TAG}_{model}.npz'))
     theta, x, rng = d['theta'], d['x'], np.random.default_rng(1)
     em = Emulator(model, theta, x)
     s = posterior(model, em)
@@ -181,8 +194,8 @@ def main_final(model):
     prof = misfit(g2)
     for t, v in zip(taus, prof.T):
         print(f'best fit at {t:6.0f} ms: misfit {v.mean():.2f} +- {v.std(ddof=1) / 2 ** .5:.2f}')
-    np.savez(paths.cache('sbi', f'groupfinal_{model}.npz'), samples=s, checked=q, x=y, weights=w, taus=taus, profile=prof, best=best, bestx=g2, direct=F, directx=yf)
-    np.savez(paths.cache('sbi', f'samples_{model}_group.npz'), theta=np.tile(q[k, :-1], (len(xo), 1, 1)))         # for sbi_run.py errors --tag group
+    np.savez(paths.cache('sbi', f'groupfinal{TAG}_{model}.npz'), samples=s, checked=q, x=y, weights=w, taus=taus, profile=prof, best=best, bestx=g2, direct=F, directx=yf)
+    np.savez(paths.cache('sbi', f'samples_{model}_group{TAG}.npz'), theta=np.tile(q[k, :-1], (len(xo), 1, 1)))         # for sbi_run.py errors --tag group
     ranks = []                                                         # calibration around the data: truth = posterior samples
     for j in rng.choice(np.flatnonzero(ok), 40, replace=False):
         o = y[j] + rng.multivariate_normal(np.zeros(28), COV + np.diag(np.exp(2 * q[j, -1]) * W))
