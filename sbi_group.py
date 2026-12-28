@@ -2,7 +2,8 @@
 fit: rounds of simulations. Networks learn the statistics, and whether the memory is held, from the parameters; every round
 adds simulations at posterior samples and at the best parameters of every time constant. The first round starts from usable
 sets of sbi_run.py and the direct fits (refits_tau.csv).
-final: posterior samples simulated anew and reweighted by their real likelihood; best fit per time constant; calibration.
+final: posterior samples simulated anew and reweighted by their real likelihood; best fit per time constant; calibration; samples for
+`sbi_run.py errors MODEL --tag group`.
 Likelihood: data = model + sampling error of the sessions' mean (bootstrap within monkeys) + model error, with the relative
 sizes of readout.loss and an unknown scale s, inferred with the parameters."""
 import os
@@ -19,7 +20,7 @@ from sklearn.neural_network import MLPClassifier, MLPRegressor
 import sbi_model as S
 from nmdaint import fit, paths, ratemodel, readout
 
-N_FIRST, N_ROUND, ROUNDS, N = 2400, 1200, 4, 1000                      # simulations (first round, others), rounds, trials
+N_FIRST, N_ROUND, ROUNDS, N = 2400, 1200, 8, 1000                      # simulations (first round, others), rounds, trials
 LOG_S = np.log((0.05, 3.0))                                            # model error, in units of the misfit (readout.loss)^(1/2)
 W = np.r_[6 * np.array(list(readout.LOSS_SCALE.values())) ** 2, np.full(22, 1 / 50)]       # misfit = sum((x - data)^2 / W)
 T = lambda a: torch.as_tensor(np.asarray(a), dtype=torch.float32)
@@ -181,6 +182,7 @@ def main_final(model):
     for t, v in zip(taus, prof.T):
         print(f'best fit at {t:6.0f} ms: misfit {v.mean():.2f} +- {v.std(ddof=1) / 2 ** .5:.2f}')
     np.savez(paths.cache('sbi', f'groupfinal_{model}.npz'), samples=s, checked=q, x=y, weights=w, taus=taus, profile=prof, best=best, bestx=g2, direct=F, directx=yf)
+    np.savez(paths.cache('sbi', f'samples_{model}_group.npz'), theta=np.tile(q[k, :-1], (len(xo), 1, 1)))         # for sbi_run.py errors --tag group
     ranks = []                                                         # calibration around the data: truth = posterior samples
     for j in rng.choice(np.flatnonzero(ok), 40, replace=False):
         o = y[j] + rng.multivariate_normal(np.zeros(28), COV + np.diag(np.exp(2 * q[j, -1]) * W))
