@@ -1,6 +1,6 @@
 """python sbi_plots.py [TAG]: NMDA and STP side by side, from the outputs of sbi_run.py in cache/sbi/. Writes
 cache/sbi/tau[_TAG].png (time constant per session, monkey and pooled), ppc[_TAG].png (On/Off statistics) and errors[_TAG].png.
-python sbi_plots.py group: the inference on the mean of the sessions (sbi_group.py), cache/sbi/group.png."""
+python sbi_plots.py group: the inference on the mean of the sessions (sbi_group.py), cache/sbi/group.png, and errors_group.png."""
 import os
 import sys
 
@@ -124,7 +124,7 @@ def group():
 
 
 if __name__ == '__main__':
-    if tag == '_group': sys.exit(group())
-    if models('samples', '.npz'): tau()
+    if tag == '_group': group()
+    elif models('samples', '.npz'): tau()
     if models('ppc', '.npz'): ppc()
     if models('errors', '.csv'): errors()
