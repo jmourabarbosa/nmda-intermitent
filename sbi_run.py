@@ -9,6 +9,7 @@ import torch
 from joblib import Parallel, delayed
 from sbi.diagnostics import check_sbc
 from sbi.inference import NPE, EnsemblePosterior
+from sbi.neural_nets import posterior_nn
 from sbi.utils import BoxUniform
 
 import sbi_model as S
@@ -17,7 +18,7 @@ from nmdaint import paths
 a = argparse.ArgumentParser()
 a.add_argument('task'), a.add_argument('model', choices=('nmda', 'stp')), a.add_argument('n', type=int, nargs='?')
 a.add_argument('--tag', default=''), a.add_argument('--half', action='store_true'), a.add_argument('--seeds', type=int, default=1)
-a.add_argument('--min_held', type=float, default=S.MIN_HELD), a.add_argument('--drop', default='')
+a.add_argument('--min_held', type=float, default=S.MIN_HELD), a.add_argument('--drop', default=''), a.add_argument('--net', default='maf')
 a = a.parse_args()
 torch.set_num_threads(1)                                               # small networks: more threads only compete
 task, model = a.task, a.model
@@ -95,7 +96,9 @@ if task == 'train':
 
     def train(seed):
         torch.manual_seed(seed), torch.set_num_threads(1)
-        inference = NPE(BoxUniform(T(lo), T(hi)), show_progress_bars=False)
+        prior = BoxUniform(T(lo), T(hi))                               # parameters mapped to an unbounded space: no posterior mass outside the prior
+        net = posterior_nn(a.net, z_score_theta='transform_to_unconstrained', x_dist=prior)
+        inference = NPE(prior, density_estimator=net, show_progress_bars=False)
         inference.append_simulations(T(theta[N_TEST:end]), T(x[N_TEST:end][:, KEEP])).train()
         return inference.build_posterior(), inference.summary['best_validation_loss'][-1]
 
