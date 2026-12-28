@@ -15,7 +15,8 @@ from nmdaint import behaviour as B, fastmodel as fm, paths, ratemodel, readout
 # prior: uniform between these limits; LOG parameters are uniform in their logarithm
 DIPS = dict(dip_rate=(0.5, 12.0), dip_mean=(20.0, 500.0), dip_shape=(0.7, 10.0), dip_depth=(0.0, 1.0),
             sigma=(0.005, 0.04), I_0=(1.1, 1.8))
-PRIOR = dict(nmda=dict(tau_N=(75.0, 1500.0), w_s=(0.5, 4.0), **DIPS), stp=dict(tau_f=(100.0, 3000.0), w_s=(0.3, 6.0), **DIPS))
+PRIOR = dict(nmda=dict(tau_N=(20.0, 1500.0), w_s=(0.5, 4.0), **DIPS), stp=dict(tau_f=(100.0, 3000.0), w_s=(0.3, 6.0), **DIPS))
+FIRST_LIMIT = dict(nmda=75.0, stp=100.0)               # lower limit of the time constant in the first simulations, widened afterwards
 LOG = ('tau_N', 'tau_f', 'w_s', 'sigma', 'dip_mean')
 MU_RANGE, N_RANGE = (0.6, 4.2), (330, 700)            # decoding strengths and numbers of correct trials of the 25 sessions
 MIN_HELD, MAX_SPONT = 0.95, 0.02                      # memory held, activity without a cue (fractions of trials)

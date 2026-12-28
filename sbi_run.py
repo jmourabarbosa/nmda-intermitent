@@ -22,7 +22,7 @@ a.add_argument('--min_held', type=float, default=S.MIN_HELD), a.add_argument('--
 a = a.parse_args()
 torch.set_num_threads(1)                                               # small networks: more threads only compete
 task, model = a.task, a.model
-SIM = ('part', 'sims')                                                 # shared by all variants of the training
+SIM = ('part', 'partlow', 'sims')                                                 # shared by all variants of the training
 FILE = lambda name: paths.cache('sbi', f'{name}_{model}' + (f'_{a.tag}' if a.tag and name not in SIM else ''))
 T = lambda a: torch.as_tensor(np.asarray(a), dtype=torch.float32)
 N_TEST = 300                                                           # valid simulations kept out of the training
@@ -75,19 +75,28 @@ def interval(p):
 
 
 if task == 'simulate':                                                 # saved in parts, so a stopped run can go on
-    n, part = a.n, 1000
+    n, part = a.n, 1000                                                # n: sets above the first lower limit of the time constant
     lo, hi = S.limits(model)
-    theta = np.random.default_rng(0).uniform(lo, hi, (n, len(lo)))
+    first = lo.copy()
+    first[0] = np.log(S.FIRST_LIMIT[model])
+    theta = [np.random.default_rng(0).uniform(first, hi, (n, len(lo)))]
+    if first[0] > lo[0]:                                               # the widened part, at the same density: uniform over the whole range
+        top = hi.copy()
+        top[0] = first[0]
+        theta.append(np.random.default_rng(1).uniform(lo, top, (int(round(n * (first[0] - lo[0]) / (hi[0] - first[0]))), len(lo))))
     x = []
-    for i in range(0, n, part):
-        f = FILE('part') + f'_{i}.npy'
-        try:
-            x.append(np.load(f))
-        except FileNotFoundError:
-            x.append(np.array(Parallel(-1)(delayed(S.draw)(model, theta[j], j) for j in range(i, min(i + part, n)))))
-            np.save(f, x[-1])
-        print(i + len(x[-1]), 'valid', np.isfinite(x[-1]).all(1).mean(), flush=True)
-    np.savez(FILE('sims') + '.npz', theta=theta, x=np.concatenate(x))
+    for name, th, seed0 in zip(('part', 'partlow'), theta, (0, 10**8)):
+        for i in range(0, len(th), part):
+            f = FILE(name) + f'_{i}.npy'
+            try:
+                x.append(np.load(f))
+            except FileNotFoundError:
+                x.append(np.array(Parallel(-1)(delayed(S.draw)(model, th[j], seed0 + j) for j in range(i, min(i + part, len(th))))))
+                np.save(f, x[-1])
+            print(name, i + len(x[-1]), 'valid', np.isfinite(x[-1]).all(1).mean(), flush=True)
+    theta, x = np.concatenate(theta), np.concatenate(x)
+    mix = np.random.default_rng(2).permutation(len(x))                 # the sets kept for the checks come from the whole range
+    np.savez(FILE('sims') + '.npz', theta=theta[mix], x=x[mix])
 
 if task == 'train':
     theta, x = simulations()
