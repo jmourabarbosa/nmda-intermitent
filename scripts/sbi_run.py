@@ -1,71 +1,63 @@
 """Posterior of the parameters of the rate models (NMDA, STP, STP with depression) given the On/Off statistics, by
-simulation-based inference with the package sbi (Tejero-Cantero et al. 2020), about 12 h on 4 cores. Needs
-results/recordings/.
+simulation-based inference: MCMC with the package emcee (Foreman-Mackey et al. 2013), every parameter set simulated.
+Needs results/recordings/.
 
-The repository simulates (nmdaint/sbi_model.py: prior, simulator, data) and the package infers. For each model:
-1. infer: sequential neural likelihood estimation (Papamakarios et al. 2019) with the mixed estimator MNLE (Boelts et
-   al. 2022), which learns the probability that a parameter set meets the constraint and the distribution of the
-   terms of the fit loss. ROUNDS rounds of N_SIM simulations, the first from the prior and the next from the last
-   posterior; after each round the network is trained on all simulations so far, and the posterior at the data is
-   sampled by MCMC. The simulations are kept in cache/sbi/, so the script can be stopped and restarted.
-2. check: the learned likelihood against simulations kept out of the training (one in HELD_OUT of the last round,
-   whose parameters come from the posterior of the round before). For each, N_CHECK samples of the likelihood at its
-   parameters: the fraction below each of its terms and the fraction less probable than it (joint), both uniform
-   between 0 and 1 if the likelihood is calibrated, and the fraction that meets the constraint (p_met).
-3. predict: the posterior samples of the last round simulated again with refit_tau.N_TEST trials: On/Off misfit,
-   memory held and, never used for the inference, the monkeys' errors: their log-likelihood gain
-   (refit_tau.ll_gain) and the predicted P(correct) in each bin of the longest Off period.
+1. infer: the likelihood follows from the loss of the fits to the On/Off statistics alone (refit_tau.py: misfit, and
+   penalties if the memory is not held or starts without a cue), a sum of N_TERMS squared differences between
+   simulation and data. For Gaussian differences of one unknown variance it is loss ^ (-N_TERMS / 2), the variance
+   integrated out. The prior is uniform (sbi_model.PRIOR). emcee moves N_WALKERS parameter sets for N_STEPS steps; the
+   first half of the steps is discarded.
+2. check: N_RUNS independent runs should give the same posterior (figSBI.ipynb).
+3. predict: N_SAMPLES posterior samples simulated again: On/Off misfit, memory held and, never used for the inference,
+   the monkeys' errors (their log-likelihood gain, refit_tau.ll_gain, and P(correct) per bin of the longest Off period).
 
-Writes results/sbi/rounds_MODEL.csv (N_SAMPLES posterior samples after each round), check_MODEL.csv and
-posterior_MODEL.csv (samples of the last round with their predictions).
+Writes results/sbi/chain_MODEL.csv (every 20th step of all runs) and posterior_MODEL.csv (samples and predictions). The
+chains are kept in cache/sbi/ after every step, so the script can be stopped and restarted.
 
-usage: python scripts/sbi_run.py [ROUNDS N_SIM]        (a test of about 1 h: python scripts/sbi_run.py 2 200)
+usage: python scripts/sbi_run.py [MODEL ...]        (default: all three; uses all cores)
 """
-import os
 import sys
 
+import emcee
 import numpy as np
 import pandas as pd
-import torch
 from joblib import Parallel, delayed
-from sbi.inference import MNLE
-from sbi.utils import BoxUniform
 
-from nmdaint import behaviour, fastmodel, paths, sbi_model
-from refit_tau import N_JOBS, N_TEST, error_counts, ll_gain
+from nmdaint import behaviour, fastmodel, paths, readout, sbi_model
+from refit_tau import N_TEST, error_counts, ll_gain, penalty, spontaneous
 
-ROUNDS, N_SIM = 8, 2500
-HELD_OUT = 5                                     # one in HELD_OUT simulations of the last round is kept out of the training
-N_SAMPLES, N_CHECK = 500, 200                    # posterior samples per round; likelihood samples per simulation in the check
-T = lambda a: torch.as_tensor(np.asarray(a), dtype=torch.float32)
+N_RUNS, N_WALKERS, N_STEPS, N_START, N_SAMPLES = 2, 24, 1000, 500, 500
+N_TERMS = len(readout.LOSS_SCALE) + sum(map(len, fastmodel.target()['lengths'].values()))      # 6 statistics, 2 x 29 bins
+MOVES = [(emcee.moves.DEMove(), 0.8), (emcee.moves.DESnookerMove(), 0.2)]                      # the mixture of emcee's tutorial on moves
 
 
-def check(likelihood, theta, x):
-    """Step 2 for some simulations kept out of the training (theta: their parameters, x: their terms and constraint)."""
-    learned = likelihood.sample((N_CHECK,), condition=theta)                  # samples x simulations x entries of x
-    logp = lambda v: likelihood.log_prob(v, condition=theta)
-    return pd.DataFrame((learned < x)[..., :-1].float().mean(0)).assign(
-        joint=(logp(learned) < logp(x[None])).float().mean(0), met=x[:, -1], p_met=learned[..., -1].mean(0))
+def log_likelihood(model, x, seed):
+    """Log-likelihood of the On/Off statistics from one simulation of N_TEST trials."""
+    r = fastmodel.evaluate(sbi_model.params(model, sbi_model.values(model, x)), N_TEST, seed)
+    loss = r['misfit'] + penalty('onoff', r['held'].mean(), 0) + spontaneous(sbi_model.RATE_MODEL[model], r)
+    return -N_TERMS / 2 * np.log(loss)
 
 
-def infer(model, rounds, n):
-    """Step 1, then step 2: the posterior samples after each round, and the table of the check."""
-    torch.manual_seed(0)
-    prior = BoxUniform(*T(sbi_model.limits(model)))
-    inference, proposal, samples = MNLE(prior, show_progress_bars=False), prior, []
-    for r in range(rounds):
-        path = paths.cache('sbi', f'{model}_{n}_{r}.npz')
-        if not os.path.exists(path):
-            theta = proposal.sample((n,)).numpy()
-            x = Parallel(N_JOBS)(delayed(sbi_model.simulate)(model, t, 10**6 * r + i) for i, t in enumerate(theta))
-            np.savez(path, theta=theta, x=x)
-        theta, x = (T(np.load(path)[k]) for k in ('theta', 'x'))
-        out = (torch.arange(n) % HELD_OUT == 0) & (r == rounds - 1)
-        likelihood = inference.append_simulations(theta[~out], x[~out]).train()
-        proposal = inference.build_posterior().set_default_x(T(sbi_model.observed()))
-        samples.append(proposal.sample((N_SAMPLES,)))
-        print(f'{model} round {r + 1}: {int(x[:, -1].sum())} of {n} simulations met the constraint', flush=True)
-    return samples, pd.concat([check(likelihood, *a) for a in zip(theta[out].split(50), x[out].split(50))])    # in parts: memory
+def infer(model, run):
+    """Step 1: the chains of one run (steps x walkers x parameters)."""
+    lo, hi = sbi_model.limits(model)
+    backend = emcee.backends.HDFBackend(paths.cache('sbi', f'{model}_{run}.h5'))
+    done = backend.iteration if backend.initialized else 0
+    rng = np.random.default_rng((run, done))
+
+    def log_posterior(x):                                      # one row per walker
+        inside, L = ((x > lo) & (x < hi)).all(1), np.full(len(x), -np.inf)
+        L[inside] = Parallel(-1)(delayed(log_likelihood)(model, q, rng.integers(2**31)) for q in x[inside])
+        return L
+
+    np.random.seed(run)                                        # of emcee's own random numbers
+    sampler = emcee.EnsembleSampler(N_WALKERS, len(lo), log_posterior, vectorize=True, moves=MOVES, backend=backend)
+    x = None                                                   # goes on from the last step
+    if not done:                                               # start: the best of N_START samples of the prior
+        x = rng.uniform(lo, hi, (N_START, len(lo)))
+        x = x[np.argsort(-log_posterior(x))[:N_WALKERS]]
+    sampler.run_mcmc(x, N_STEPS - done)
+    return sampler.get_chain()
 
 
 def predict(model, p, seed, counts):
@@ -79,13 +71,12 @@ def predict(model, p, seed, counts):
 
 
 if __name__ == '__main__':
-    rounds, n = map(int, sys.argv[1:]) if sys.argv[1:] else (ROUNDS, N_SIM)
     counts = error_counts()
-    save = lambda table, name: table.to_csv(paths.results('sbi', name), index=False, float_format='%.5g')
-    for model in sbi_model.PRIOR:
-        samples, checked = infer(model, rounds, n)
-        save(pd.concat([pd.DataFrame(sbi_model.values(model, s)).assign(round=r + 1) for r, s in enumerate(samples)]), f'rounds_{model}.csv')
-        save(checked, f'check_{model}.csv')
-        last = pd.DataFrame(sbi_model.values(model, samples[-1]))
-        pred = Parallel(N_JOBS)(delayed(predict)(model, p, 10**9 + i, counts) for i, p in enumerate(last.to_dict('records')))
-        save(pd.concat([last, pd.DataFrame(pred)], axis=1), f'posterior_{model}.csv')
+    for model in sys.argv[1:] or sbi_model.PRIOR:
+        x = np.stack([infer(model, run) for run in range(N_RUNS)])                            # run x step x walker x parameter
+        run, step, _ = np.indices(x.shape[:3])
+        chain = pd.DataFrame(dict(run=run.ravel(), step=step.ravel(), **sbi_model.values(model, x.reshape(-1, x.shape[-1]))))
+        posterior = chain[chain.step >= N_STEPS // 2].sample(N_SAMPLES, random_state=0).reset_index(drop=True)
+        pred = Parallel(-1)(delayed(predict)(model, p, 10**9 + i, counts) for i, p in enumerate(posterior.to_dict('records')))
+        for name, table in dict(chain=chain[chain.step % 20 == 0], posterior=posterior.join(pd.DataFrame(pred))).items():
+            table.to_csv(paths.results('sbi', f'{name}_{model}.csv'), index=False, float_format='%.5g')

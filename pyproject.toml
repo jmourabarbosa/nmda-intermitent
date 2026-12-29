@@ -11,7 +11,7 @@ dependencies = ["numpy", "scipy", "pandas", "matplotlib", "scikit-learn", "jobli
                 "netrep @ git+https://github.com/ahwillia/netrep", "jupyter"]
 
 [project.optional-dependencies]
-sbi = ["sbi"]                    # scripts/sbi_run.py and figure_notebooks/figSBI.ipynb only
+sbi = ["emcee", "h5py", "corner"] # scripts/sbi_run.py and figure_notebooks/figSBI.ipynb only
 
 [tool.setuptools]
 packages = ["nmdaint", "plots"]
