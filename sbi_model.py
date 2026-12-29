@@ -11,14 +11,16 @@ try:                                                                   # behavio
 except ImportError:
     sys.modules.update({f'rpy2{m}': MagicMock() for m in ('', '.robjects', '.robjects.conversion')})
 
+import sbi_depression
 from nmdaint import behaviour as B, fastmodel as fm, paths, ratemodel, readout
 
 # prior: uniform between these limits; LOG parameters are uniform in their logarithm
 DIPS = dict(dip_rate=(0.5, 12.0), dip_mean=(20.0, 500.0), dip_shape=(0.7, 10.0), dip_depth=(0.0, 1.0),
             sigma=(0.005, 0.04), I_0=(1.1, 1.8))
-PRIOR = dict(nmda=dict(tau_N=(20.0, 1500.0), w_s=(0.5, 4.0), **DIPS), stp=dict(tau_f=(100.0, 3000.0), w_s=(0.3, 6.0), **DIPS))
+PRIOR = dict(nmda=dict(tau_N=(20.0, 1500.0), w_s=(0.5, 4.0), **DIPS), stp=dict(tau_f=(100.0, 3000.0), w_s=(0.3, 6.0), **DIPS),
+             stpd=dict(tau_f=(100.0, 3000.0), w_s=(0.3, 20.0), tau_d=(2.0, 1000.0), U=(0.02, 0.8), **DIPS))       # stpd: with depression
 FIRST_LIMIT = dict(nmda=75.0, stp=100.0)               # lower limit of the time constant in the first simulations, widened afterwards
-LOG = ('tau_N', 'tau_f', 'w_s', 'sigma', 'dip_mean')
+LOG = ('tau_N', 'tau_f', 'tau_d', 'U', 'w_s', 'sigma', 'dip_mean')
 MU_RANGE, N_RANGE = (0.6, 4.2), (330, 700)            # decoding strengths and numbers of correct trials of the 25 sessions
 MIN_HELD, MAX_SPONT = 0.95, 0.02                      # memory held, activity without a cue (fractions of trials)
 EDGES = np.r_[2, 3, 4, 5, 6, 8, 10, 13, 17, 22, 30]   # state lengths: 20 ms bins from 40 ms, joined into 11 bins
@@ -32,7 +34,13 @@ def limits(model):
 def params(model, theta):
     """theta: one row of prior samples (LOG parameters as logarithms)."""
     p = {k: float(np.exp(v) if k in LOG else v) for k, v in zip(PRIOR[model], theta)}
-    return ratemodel.params(model, dt=0.2, t_pre=1000.0, **p)
+    return ratemodel.params('stp' if model == 'stpd' else model, dt=0.2, t_pre=1000.0, **p)
+
+
+def run(model, p, n, seed):
+    f = sbi_depression if model == 'stpd' else fm
+    v = np.array([float(p[k]) for k in f.ORDER])
+    return f.sim(v, n, seed) if model == 'stpd' else f.sim(v, model == 'stp', n, seed)
 
 
 def summary(stats, hist, mu, n):
@@ -62,12 +70,11 @@ def simulate(model, theta, mu, n, seed):
     """n trials read out with the gain that gives decoding strength mu: summary vector (NaN if the memory is not held or
     starts without a cue), per trial the longest Off period and memory held."""
     p = params(model, theta)
-    v, stp = np.array([float(p[k]) for k in fm.ORDER]), model == 'stp'
     bad = np.full(len(readout.LOSS_SCALE) + 2 * len(EDGES) + 2, np.nan), None, None
-    _, held, pre = fm.sim(v, stp, 64, seed)                          # quick look: most prior samples fail here
+    _, held, pre = run(model, p, 64, seed)                          # quick look: most prior samples fail here
     if held.astype(bool).mean() < 0.9 or pre.mean() > 0.1:
         return bad
-    dw, held, pre = fm.sim(v, stp, n, seed + 1)
+    dw, held, pre = run(model, p, n, seed + 1)
     if held.astype(bool).mean() < MIN_HELD or pre.mean() > MAX_SPONT:
         return bad
     E0, M, SD, AL = noise(n, dw.shape[1], seed + 2)

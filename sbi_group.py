@@ -1,4 +1,4 @@
-"""python sbi_group.py fit|final|more|errors nmda|stp [wide]: inference on the mean On/Off statistics of the sessions, with a synthetic (Gaussian) likelihood.
+"""python sbi_group.py fit|final|more|errors nmda|stp|stpd [wide]: inference on the mean On/Off statistics of the sessions, with a synthetic (Gaussian) likelihood.
 fit: rounds of simulations. Networks learn the statistics, and whether the memory is held, from the parameters; every round
 adds simulations at posterior samples and at the best parameters of every time constant. The first round starts from usable
 sets of sbi_run.py and the direct fits (refits_tau.csv).
@@ -6,6 +6,7 @@ final: posterior samples simulated anew and reweighted by their real likelihood;
 `sbi_run.py errors MODEL --tag group`.
 more: two large batches of posterior samples, simulated and reweighted by their real likelihood (the networks learn from the first
 batch before the second), then calibration. errors: error rate per longest Off period predicted by the reweighted samples.
+stpd: STP with synaptic depression (sbi_depression.py) and U free; `fit stpd wide` starts around the samples of `more stp wide`.
 wide: background input I_0 from 0.5 instead of 1.1; goes on from the simulations of the narrower range (outputs: groupwide).
 Likelihood: data = model + sampling error of the sessions' mean (bootstrap within monkeys) + model error, with the relative
 sizes of readout.loss and an unknown scale s, inferred with the parameters."""
@@ -28,7 +29,8 @@ TAG = ''.join(sys.argv[3:])                                             # '' or 
 if TAG == 'wide':
     for q in S.PRIOR.values():
         q['I_0'] = (0.5, q['I_0'][1])
-    ROUNDS = 5
+    ROUNDS = 10 if 'stpd' in sys.argv else 5
+BATCHES = (1, 2, 3) if 'stpd' in sys.argv else (1, 2)
 N_MORE, CHUNK, N_CAL, N_DRAWS, N_ERR = 5000, 500, 60, 400, 10000      # more: samples per batch, per save, calibration; errors: samples, trials
 LOG_S = np.log((0.05, 3.0))                                            # model error, in units of the misfit (readout.loss)^(1/2)
 W = np.r_[6 * np.array(list(readout.LOSS_SCALE.values())) ** 2, np.full(22, 1 / 50)]       # misfit = sum((x - data)^2 / W)
@@ -115,18 +117,18 @@ def posterior(model, em, o=obs, n=2000, chains=40, seed=0):
     return post.sample((n,), x=T(o)[None], show_progress_bars=False).numpy().astype(float)
 
 
-def profile(model, em, theta, x, rng, k=1):
+def profile(model, em, theta, x, rng, k=1, axis=0):
     """the k best parameter sets of the emulator at each time constant (random search around the best sets so far)"""
     ok = np.isfinite(x).all(1)
     base = theta[ok][np.argsort(misfit(x[ok]))[:400]]
-    taus = np.linspace(em.lo[0], em.hi[0], 15)
+    taus = np.linspace(em.lo[axis], em.hi[axis], 15)
     out = []
     for t in taus:
-        q = np.r_[base, theta[ok][np.argsort(misfit(x[ok]) + 40 * (theta[ok][:, 0] - t) ** 2)[:400]]]
+        q = np.r_[base, theta[ok][np.argsort(misfit(x[ok]) + 40 * (theta[ok][:, axis] - t) ** 2)[:400]]]
         for width in (0.1, 0.05, 0.02, 0.01):
             c = np.clip(np.repeat(q, 10, 0) + width * (em.hi - em.lo) * rng.standard_normal((10 * len(q), len(em.lo))), em.lo, em.hi)
             c = np.r_[c, q]
-            c[:, 0] = t
+            c[:, axis] = t
             q = c[np.argsort(em.score(c))[:200]]
         out.append(q[rng.choice(40, k, replace=False)] if k > 1 else q[:1])
     return np.exp(taus), np.array(out)
@@ -138,6 +140,15 @@ def main_fit(model):
     if os.path.exists(f):
         d = np.load(f)
         theta, x, r0 = d['theta'], d['x'], int(d['round'])
+    elif model == 'stpd':                                              # samples of the model without depression, jittered, over all tau_d and U
+        q, _, w = combined('stp')
+        q, k = q[rng.choice(len(q), 6000, p=w), :-1], np.arange(6000) < 1500
+        theta = np.c_[q[:, :2], np.zeros((6000, 2)), q[:, 2:]] + 0.1 * (hi - lo) * rng.standard_normal((6000, len(lo)))
+        theta[:, 1:4] = rng.uniform(np.r_[np.log(0.5), lo[2:4]], hi[1:4], (6000, 3))
+        theta[k, 1:4] = np.c_[q[k, 1], rng.uniform(lo[2], np.log(10), k.sum()), np.log(0.3) + 0.3 * rng.standard_normal(k.sum())]
+        theta = np.clip(theta, lo, hi)
+        x, r0 = simulate(model, theta, 10**6), 0
+        np.savez(f, theta=theta, x=x, round=0)
     elif TAG:                                                          # the good sets again with I_0 anywhere in the new range, others jittered
         d = np.load(paths.cache('sbi', f'group_{model}.npz'))
         good = d['theta'][np.argsort(np.nan_to_num(misfit(d['x']), nan=np.inf))[:1000]]
@@ -159,10 +170,10 @@ def main_fit(model):
         em = Emulator(model, theta, x)
         s = posterior(model, em)
         q = np.exp(np.percentile(s[:, 0], (2.5, 50, 97.5))).round()
-        print(f'round {r}: {len(x)} sets, usable {np.isfinite(x).all(1).mean():.2f} | time constant {q} | model error {np.exp(np.median(s[:, -1])):.2f} | best misfit {np.nanmin(misfit(x)):.2f}', flush=True)
+        print(f'round {r}: {len(x)} sets, usable {np.isfinite(x).all(1).mean():.2f} | time constant {q} | {'tau_d ' + str(np.exp(np.percentile(s[:, 2], (2.5, 50, 97.5))).round()) + ' | ' if model == 'stpd' else ''}model error {np.exp(np.median(s[:, -1])):.2f} | best misfit {np.nanmin(misfit(x)):.2f}', flush=True)
         if r == ROUNDS:
             break
-        taus, p = profile(model, em, theta, x, rng, 40)
+        taus, p = profile(model, em, theta, x, rng, 40, 2 * (r % 2) if model == 'stpd' else 0)
         new = np.r_[s[rng.choice(len(s), N_ROUND - 600, replace=False), :-1], p.reshape(-1, len(lo))]
         y = simulate(model, new, 10**6 * (r + 2))
         ok = np.isfinite(y).all(1)
@@ -211,7 +222,7 @@ def main_final(model):
 def main_more(model):
     d = np.load(paths.cache('sbi', f'group{TAG}_{model}.npz'))
     theta, x, rng = d['theta'], d['x'], np.random.default_rng(2)
-    for b in (1, 2):
+    for b in BATCHES:
         f = paths.cache('sbi', f'groupmore{b}{TAG}_{model}.npz')
         em = Emulator(model, theta, x)
         if os.path.exists(f):
@@ -227,7 +238,9 @@ def main_more(model):
         theta, x = np.r_[theta, q[:, :-1]], np.r_[x, y]
     q, y, w = combined(model)
     k, ok = rng.choice(len(q), 20000, p=w), np.isfinite(y).all(1)
-    print(f'time constant: median, 95% {np.exp(np.percentile(q[k, 0], (50, 2.5, 97.5))).round()}, effective samples {1 / (w ** 2).sum():.0f}, largest weight {w.max():.3f}')
+    for i, v in enumerate(S.PRIOR[model]):
+        print(f'{v}: median, 95%', (np.exp if v in S.LOG else np.array)(np.percentile(q[k, i], (50, 2.5, 97.5))).round(3))
+    print(f'effective samples {1 / (w ** 2).sum():.0f}, largest weight {w.max():.3f}')
     print(f'misfit: median, 95% {np.percentile(misfit(y[k]), (50, 2.5, 97.5)).round(2)}', flush=True)
     j = rng.choice(np.flatnonzero(ok), N_CAL, replace=False)            # calibration around the data: truth = posterior samples
     o = [y[i] + rng.multivariate_normal(np.zeros(28), COV + np.diag(np.exp(2 * q[i, -1]) * W)) for i in j]
@@ -243,8 +256,8 @@ def weights(q, lq, y):
 
 
 def combined(model):
-    """both batches, each weighted by its number of effective samples"""
-    B = [np.load(paths.cache('sbi', f'groupmore{b}{TAG}_{model}.npz')) for b in (1, 2)]
+    """all batches, each weighted by its number of effective samples"""
+    B = [np.load(paths.cache('sbi', f'groupmore{b}{TAG}_{model}.npz')) for b in (BATCHES if model == 'stpd' else (1, 2))]
     w = [weights(d['q'], d['lq'], d['y']) for d in B]
     ess = np.array([1 / (v ** 2).sum() for v in w])
     return np.concatenate([d['q'] for d in B]), np.concatenate([d['y'] for d in B]), np.concatenate([v * e for v, e in zip(w, ess)]) / ess.sum()
@@ -252,9 +265,7 @@ def combined(model):
 
 def held_by_bin(model, theta, seed):
     """fraction of trials holding the memory per bin of the longest Off period, one row per session (one simulation, read out for each)"""
-    p = S.params(model, theta)
-    v = np.array([float(p[k]) for k in S.fm.ORDER])
-    dw, held, _ = S.fm.sim(v, model == 'stp', N_ERR, seed)
+    dw, held, _ = S.run(model, S.params(model, theta), N_ERR, seed)
     E0, M, SD, AL = S.noise(N_ERR, dw.shape[1], seed + 1)
     mus = np.maximum.accumulate([S.fm.mu_on(((c * dw + E0 - M) / SD)[:, 60:151].copy()) for c in readout.GAIN_GRID])
     H = np.full((len(xo), S.B.NB), np.nan)
