@@ -167,7 +167,7 @@ def more():
     ax[-1].axhline(0, color='#999999', ls='--', lw=1)
     ax[-1].set(title='Each posterior sample (size: weight)', xlabel='time constant (ms)', ylabel='R² of the error rate (−1.5: or lower)', xscale='log', ylim=(-1.6, 1.05), xlim=(80, 3200))
     ax[-1].set_xticks((100, 200, 500, 1000, 3000), (100, 200, 500, 1000, 3000)), ax[-1].minorticks_off()
-    ax[-1].legend(fontsize=8, loc='center right')
+    ax[-1].legend(fontsize=8, loc='upper right')
     fig.tight_layout(), fig.savefig(paths.cache('sbi', 'errors_more.png'))
 
 
