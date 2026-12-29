@@ -1,4 +1,4 @@
-"""Simulation-based inference of both rate models (scripts/sbi_run.py): posterior of the slow time constant, On/Off
+"""Simulation-based inference of the rate models (scripts/sbi_run.py): posterior of the slow time constant, On/Off
 misfit of the posterior samples, and the monkeys' errors predicted from them (medians and 95% intervals over the
 posterior samples)."""
 import matplotlib.pyplot as plt
@@ -8,13 +8,13 @@ from nmdaint.behaviour import wilson
 from .fig3 import letter
 from .style import C_STP, GREY, INK
 
-MODELS = dict(nmda=('NMDA', INK, 'tau_N'), stp=('STP', C_STP, 'tau_f'))
+MODELS = dict(nmda=('NMDA', INK, 'tau_N'), stp=('STP', C_STP, 'tau_f'), stpd=('STP+D', '#e08214', 'tau_f'))    # +D: with depression
 BINS = np.geomspace(20, 3000, 31)            # histogram of the time constants (ms)
 Q = (2.5, 50, 97.5)                          # 95% interval and median
 
 
 def tau_panel(ax, posterior):
-    """Posterior of the slow time constant of each model; above, its median and 95% interval."""
+    """Posterior of the slow time constant of each model; above, its median and 95% interval, and the model."""
     for i, (m, (name, col, tau)) in enumerate(MODELS.items()):
         t = posterior[m][tau]
         ax.hist(t, BINS, weights=np.full(len(t), 1 / len(t)), histtype='stepfilled', fc=col, alpha=0.2, lw=0)
@@ -23,7 +23,7 @@ def tau_panel(ax, posterior):
         y = [1.04 + 0.09 * i] * 2                                  # axes fraction
         ax.plot([lo, hi], y, color=col, lw=1.4, solid_capstyle='butt', transform=ax.get_xaxis_transform(), clip_on=False)
         ax.plot(med, y[0], 'o', ms=3.5, color=col, transform=ax.get_xaxis_transform(), clip_on=False)
-        ax.text(0.97, 0.9 - 0.12 * i, name + ' model', color=col, fontsize=7, ha='right', transform=ax.transAxes)
+        ax.text(1.04, y[0], name, color=col, fontsize=6.5, va='center', transform=ax.transAxes)
     ax.set_xscale('log'); ax.set_xlim(BINS[0], BINS[-1]); ax.set_xticks([30, 100, 300, 1000, 3000], ['30', '100', '300', '1000', '3000'])
     ax.minorticks_off(); ax.set_xlabel('Time constant (ms)'); ax.set_ylabel('Posterior probability', labelpad=1)
 
@@ -34,7 +34,7 @@ def interval_panel(ax, posterior, column, label):
         lo, med, hi = np.percentile(posterior[m][column], Q)
         ax.plot([i, i], [lo, hi], color=col, lw=1.4, solid_capstyle='butt')
         ax.plot(i, med, 'o', ms=4, color=col)
-    ax.set_xlim(-0.6, len(MODELS) - 0.4); ax.set_xticks(range(len(MODELS)), [v[0] for v in MODELS.values()])
+    ax.set_xlim(-0.6, len(MODELS) - 0.4); ax.set_xticks(range(len(MODELS)), [v[0] for v in MODELS.values()], fontsize=6.5)
     ax.set_ylabel(label, labelpad=1)
 
 
@@ -62,5 +62,5 @@ def draw(posterior, k, n, bin_ms):
     tau_panel(a, posterior); letter(a, 'a', y=1.2)
     interval_panel(b, posterior, 'misfit', 'On/Off misfit'); letter(b, 'b', y=1.2)
     error_panel(c, posterior, k, n, bin_ms); letter(c, 'c', y=1.2)
-    interval_panel(d, posterior, 'll_gain', 'Log-likelihood gain of the errors'); letter(d, 'd', y=1.2)
+    interval_panel(d, posterior, 'll_gain', 'Log-likelihood gain\nof the errors'); letter(d, 'd', y=1.2)
     return fig

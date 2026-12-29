@@ -2,6 +2,10 @@
 scripts/refit_tau.py. Same definitions as ratemodel.py (equations, dips), readout.py (noise, gain, loss) and onoff.py
 (thresholds, labelling, statistics); its random numbers differ. evaluate(p, n, seed) takes parameters of
 ratemodel.params with dt = 0.2 ms.
+
+Not in ratemodel.py: with tau_d > 0 among the parameters, the synapses of the STP model also depress (Tsodyks-Markram;
+Mi, Katkov & Tsodyks 2017): the resources x_X of each pool follow dx_X/dt = (1 - x_X) / tau_d - u_X x_X r_X, and
+g = beta r_X u_X x_X / U. Used by sbi_model.py.
 """
 
 import functools
@@ -46,7 +50,7 @@ ORDER = (
 @nb.njit(**J)
 def sim(p, stp, n, seed):
     """n trials: returns the rate difference (cued - uncued) in 100 ms windows every 10 ms from -100 ms, held, spontaneous flag"""
-    ws, wa, wI, wEI, wff, I0, rm, kap, beta, tr, tI, tff, tx, tN, U, tf, sg, camp, t0, cd, td, dt, dr_, dm, dk, dd = p
+    ws, wa, wI, wEI, wff, I0, rm, kap, beta, tr, tI, tff, tx, tN, U, tf, sg, camp, t0, cd, td, dt, dr_, dm, dk, dd, tD = p
     np.random.seed(seed)
     T = int(round((t0 + cd + td) / dt))
     ev = int(round(1 / dt))
@@ -85,6 +89,7 @@ def sim(p, stp, n, seed):
         nu = np.random.randn()
         sc = su = 0.0
         uc = uu = U * (1 + tf * 0.001) / (1 + U * tf * 0.001)
+        xc_ = xu_ = 1 / (1 + uc * tD * 0.001)       # resources at rest (1 Hz); 1 without depression (tD = 0)
         tail = 0.0
         for i in range(T):
             if stp:
@@ -92,6 +97,9 @@ def sim(p, stp, n, seed):
                 sc = g / (1 + g)
                 g = beta * ru * uu / U
                 su = g / (1 + g)
+            if stp and tD > 0:                      # depression: g x in the place of g = s / (1 - s)
+                sc = sc * xc_ / (1 - sc + sc * xc_)
+                su = su * xu_ / (1 - su + su * xu_)
             t = i * dt
             if i % ev == 0:
                 j = i // ev
@@ -107,6 +115,9 @@ def sim(p, stp, n, seed):
             fu = rm / (1 + math.exp(-(xu - 1) / kap))
             dI = (wEI * (rc + ru) - rI) / tI
             q += dt * (m[i] - q) / tff
+            if stp and tD > 0:
+                xc_ += dt * ((1 - xc_) / tD - uc * xc_ * rc * 0.001)
+                xu_ += dt * ((1 - xu_) / tD - uu * xu_ * ru * 0.001)
             if stp:
                 uc += dt * ((U - uc) / tf + U * (1 - uc) * rc * 0.001)
                 uu += dt * ((U - uu) / tf + U * (1 - uu) * ru * 0.001)
@@ -287,7 +298,8 @@ def simulate(p, n, seed):
     state lengths (hist: On, Off), per trial the longest Off period and memory held,
     and the fraction of trials with spontaneous activity before the cue (spont)."""
     t = target()
-    dw, held, pre = sim(np.array([float(p[k]) for k in ORDER]), p['model'] == 'stp', n, seed % 2**31)
+    v = np.array([float(p[k]) for k in ORDER] + [float(p.get('tau_d', 0))])       # tau_d: depression (0: none)
+    dw, held, pre = sim(v, p['model'] == 'stp', n, seed % 2**31)
     E0, M, SD, AL = noise(n, dw.shape[1], t['rho'], (seed * 7 + 13) % 2**31)
     mu = [mu_on(((c * dw + E0 - M) / SD)[:, 60:151].copy()) for c in readout.GAIN_GRID]
     gain = readout.gain_for(t['mu_on'], np.maximum.accumulate(mu))
