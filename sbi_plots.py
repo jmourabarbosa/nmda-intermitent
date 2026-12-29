@@ -125,8 +125,9 @@ def group():
 
 
 def more():
-    """errors from sbi_group.py errors; sessions whose decoding strength the read-out of a model cannot reach are left out for both models"""
-    files = {m: [f for f in (paths.cache('sbi', f'groupheld{t}_{m}.npz') for t in ('wide', '')) if os.path.exists(f)] for m in NAME}
+    """errors from sbi_group.py errors; sessions whose decoding strength the read-out of a model cannot reach are left out for all models"""
+    label = NAME | dict(stpd='STP + depression')
+    files = {m: [f for f in (paths.cache('sbi', f'groupheld{t}_{m}.npz') for t in ('wide', '')) if os.path.exists(f)] for m in label}
     D = {m: np.load(f[0]) for m, f in files.items() if f}
     xo, names, _ = S.observed()
     t = S.B.select(pd.read_csv(paths.results('recordings', 'per_trial.csv'), dtype={'session': str}))
@@ -140,7 +141,7 @@ def more():
     R2 = lambda e: 1 - (n * (y - e) ** 2).sum(-1) / (n * (y - np.average(y, weights=n)) ** 2).sum()
     print('sessions left out', *names[~use])
     fig, ax = plt.subplots(1, len(D) + 1, figsize=(4.3 * (len(D) + 1), 4))
-    for a, (m, d), c in zip(ax, D.items(), ('#2a78d6', '#eb6834')):
+    for a, (m, d), c in zip(ax, D.items(), ('#2a78d6', '#eb6834', '#1baf7a')):
         ok = np.isfinite(d['H'][:, use]).all((1, 2))
         w = d['count'][ok] / d['count'][ok].sum()
         e = []
@@ -161,9 +162,9 @@ def more():
         a.plot(S.B.BIN_MS, mean, color=c, lw=2, label='predicted, mean')
         a.axhline(np.average(y, weights=n), color='#999999', ls='--', lw=1, label='overall mean (R² = 0)')
         a.errorbar(S.B.BIN_MS, y, yerr=(y - lo, hi - y), fmt='o', color='#333333', ms=4, lw=1, label='monkeys, 95%')
-        a.set(title=f'{NAME[m]}: R² = {R2(mean):.2f}'.replace('-', '−'), xlabel='longest Off period (ms)', ylabel='error rate (%)', ylim=(0, 21))
+        a.set(title=f'{label[m]}: R² = {R2(mean):.2f}'.replace('-', '−'), xlabel='longest Off period (ms)', ylabel='error rate (%)', ylim=(0, 21))
         a.legend(fontsize=7.5, loc='upper left')
-        ax[-1].scatter(tau, np.maximum(r, -1.5), s=4 + 400 * w, color=c, alpha=.5, lw=0, label=NAME[m])
+        ax[-1].scatter(tau, np.maximum(r, -1.5), s=4 + 400 * w, color=c, alpha=.5, lw=0, label=label[m])
     ax[-1].axhline(0, color='#999999', ls='--', lw=1)
     ax[-1].set(title='Each posterior sample (size: weight)', xlabel='time constant (ms)', ylabel='R² of the error rate (−1.5: or lower)', xscale='log', ylim=(-1.6, 1.05), xlim=(80, 3200))
     ax[-1].set_xticks((100, 200, 500, 1000, 3000), (100, 200, 500, 1000, 3000)), ax[-1].minorticks_off()
