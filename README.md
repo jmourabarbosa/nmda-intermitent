@@ -13,7 +13,7 @@ short-term-plasticity variant), and the spiking ring-attractor network.
 | `scripts/` | the few computations too heavy for a notebook; they write `results/` |
 | `results/` | outputs of `scripts/` (decoders of the recordings, the tau sweep, the refits at each time constant, spiking-network simulations) |
 | `plots/` | drawing only: `draw(...)` of each figure takes the notebook's results (`style.py`: shared style) |
-| `tests/` | the On/Off rule on hand-made traces (`pytest tests`) |
+| `tests/` | the On/Off rule on hand-made traces, and the simulator of the simulation-based inference (`pytest tests`) |
 
 ### Methods (`nmdaint/`)
 
@@ -28,6 +28,7 @@ short-term-plasticity variant), and the spiking ring-attractor network.
 | `fit.py` | fit of the rate model by Bayesian adaptive direct search (PyBADS) |
 | `fastmodel.py` | the rate model, its read-out and the fit loss compiled with numba, for the refits of `scripts/refit_tau.py` |
 | `memory.py` | memory against silence and Off period length: single-dip test, tau_N sweep |
+| `sbi_model.py` | the rate models as simulators for simulation-based inference with the package `sbi`: prior, the terms of the fit loss, constraint, model error |
 | `spiking.py` | LIF ring-attractor network (Brian 2) |
 | `spiking_readout.py` | reading the network out like the data; On/Off tuning of held-out cells |
 | `population.py` | split-half PCA plane (scikit-learn) and Procrustes shape similarity (netrep) of On, Off and pre-cue activity (data and network) |
@@ -49,6 +50,7 @@ per trial), `on_mean`, `on_median`, `off_mean`, `off_median` (lengths, ms), `fra
 | S3 | `figS3.ipynb` | rate model, read-out of 7 populations (1 min); optional: data decoder on one session | the data's On/Off statistics |
 | S4, S5 | `figS4.ipynb`, `figS5.ipynb` | control without dips, STP model (2-4 min) | the data's On/Off statistics |
 | S6 | `figS6.ipynb` | single-dip test (4 min) | per-trial statistics; refits at each time constant |
+| SBI | `figSBI.ipynb` | - | posterior of both models, its checks and predicted errors (`scripts/sbi_run.py`); per-trial statistics |
 
 ## Running
 
@@ -69,6 +71,8 @@ python scripts/tau_sweep.py         # ~30 min on 4 cores, after recordings
 python scripts/refit_tau.py         # both models refitted at each time constant, ~12 h on 4 cores, after recordings
 python scripts/spiking.py           # network simulations, ~3 h on 4 cores
 python scripts/fit.py               # refits of both models, ~2 h on 4 cores (the figures use the published fits)
+python scripts/sbi_run.py           # posterior of both models by simulation-based inference, ~9 h on 4 cores, after
+                                    # recordings; needs pip install -e .[sbi] (sbi with PyTorch, CPU is enough)
 ```
 
 The notebooks only need `results/`, which is committed.

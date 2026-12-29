@@ -1,5 +1,6 @@
 cache/
 logs/
+sbi-logs/
 __pycache__/
 *.egg-info/
 .ipynb_checkpoints/

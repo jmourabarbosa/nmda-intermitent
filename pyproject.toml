@@ -10,5 +10,8 @@ requires-python = ">=3.11"
 dependencies = ["numpy", "scipy", "pandas", "matplotlib", "scikit-learn", "joblib", "pybads", "numba", "rpy2", "brian2",
                 "netrep @ git+https://github.com/ahwillia/netrep", "jupyter"]
 
+[project.optional-dependencies]
+sbi = ["sbi"]                    # scripts/sbi_run.py and figure_notebooks/figSBI.ipynb only
+
 [tool.setuptools]
 packages = ["nmdaint", "plots"]
