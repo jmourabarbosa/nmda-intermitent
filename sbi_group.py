@@ -1,9 +1,11 @@
-"""python sbi_group.py fit|final nmda|stp [wide]: inference on the mean On/Off statistics of the sessions, with a synthetic (Gaussian) likelihood.
+"""python sbi_group.py fit|final|more|errors nmda|stp [wide]: inference on the mean On/Off statistics of the sessions, with a synthetic (Gaussian) likelihood.
 fit: rounds of simulations. Networks learn the statistics, and whether the memory is held, from the parameters; every round
 adds simulations at posterior samples and at the best parameters of every time constant. The first round starts from usable
 sets of sbi_run.py and the direct fits (refits_tau.csv).
 final: posterior samples simulated anew and reweighted by their real likelihood; best fit per time constant; calibration; samples for
 `sbi_run.py errors MODEL --tag group`.
+more: two large batches of posterior samples, simulated and reweighted by their real likelihood (the networks learn from the first
+batch before the second), then calibration. errors: error rate per longest Off period predicted by the reweighted samples.
 wide: background input I_0 from 0.5 instead of 1.1; goes on from the simulations of the narrower range (outputs: groupwide).
 Likelihood: data = model + sampling error of the sessions' mean (bootstrap within monkeys) + model error, with the relative
 sizes of readout.loss and an unknown scale s, inferred with the parameters."""
@@ -27,6 +29,7 @@ if TAG == 'wide':
     for q in S.PRIOR.values():
         q['I_0'] = (0.5, q['I_0'][1])
     ROUNDS = 5
+N_MORE, CHUNK, N_CAL, N_DRAWS, N_ERR = 5000, 500, 60, 400, 10000      # more: samples per batch, per save, calibration; errors: samples, trials
 LOG_S = np.log((0.05, 3.0))                                            # model error, in units of the misfit (readout.loss)^(1/2)
 W = np.r_[6 * np.array(list(readout.LOSS_SCALE.values())) ** 2, np.full(22, 1 / 50)]       # misfit = sum((x - data)^2 / W)
 T = lambda a: torch.as_tensor(np.asarray(a), dtype=torch.float32)
@@ -205,5 +208,75 @@ def main_final(model):
     print(f'calibration: truth inside the 95% interval {((u > .025) & (u < .975)).mean():.2f}, inside 50% {((u > .25) & (u < .75)).mean():.2f}, correlation {np.corrcoef([np.median(a[:, 0]) for a in P], [t for _, t in ranks])[0, 1]:.2f}')
 
 
+def main_more(model):
+    d = np.load(paths.cache('sbi', f'group{TAG}_{model}.npz'))
+    theta, x, rng = d['theta'], d['x'], np.random.default_rng(2)
+    for b in (1, 2):
+        f = paths.cache('sbi', f'groupmore{b}{TAG}_{model}.npz')
+        em = Emulator(model, theta, x)
+        if os.path.exists(f):
+            q, lq, y = (np.load(f)[k] for k in ('q', 'lq', 'y'))
+        else:
+            q, y = posterior(model, em, n=N_MORE, chains=100, seed=b), np.zeros((0, 28))
+            lq = loglik(em.x(q[:, :-1]), q[:, -1]) + em.logvalid(q[:, :-1])
+        while len(y) < len(q):
+            y = np.r_[y, simulate(model, q[len(y):len(y) + CHUNK, :-1], 10**8 * (b + 1) + 10 * len(y), 2000)]
+            np.savez(f, q=q, lq=lq, y=y)
+            w = weights(q[:len(y)], lq[:len(y)], y)
+            print(f'batch {b}: {len(y)} simulated, usable {np.isfinite(y).all(1).mean():.2f}, effective samples {1 / (w ** 2).sum():.0f}', flush=True)
+        theta, x = np.r_[theta, q[:, :-1]], np.r_[x, y]
+    q, y, w = combined(model)
+    k, ok = rng.choice(len(q), 20000, p=w), np.isfinite(y).all(1)
+    print(f'time constant: median, 95% {np.exp(np.percentile(q[k, 0], (50, 2.5, 97.5))).round()}, effective samples {1 / (w ** 2).sum():.0f}, largest weight {w.max():.3f}')
+    print(f'misfit: median, 95% {np.percentile(misfit(y[k]), (50, 2.5, 97.5)).round(2)}', flush=True)
+    j = rng.choice(np.flatnonzero(ok), N_CAL, replace=False)            # calibration around the data: truth = posterior samples
+    o = [y[i] + rng.multivariate_normal(np.zeros(28), COV + np.diag(np.exp(2 * q[i, -1]) * W)) for i in j]
+    P = Parallel(4)(delayed(posterior)(model, em, v, 300, 20, i) for i, v in enumerate(o))
+    u = np.array([(a[:, 0] < t).mean() for a, t in zip(P, q[j, 0])])
+    print(f'calibration: truth inside the 95% interval {((u > .025) & (u < .975)).mean():.2f}, inside 50% {((u > .25) & (u < .75)).mean():.2f}, mean rank {u.mean():.2f}')
+
+
+def weights(q, lq, y):
+    lw = np.where(np.isfinite(y).all(1), loglik(np.nan_to_num(y), q[:, -1]) - lq, -np.inf)
+    w = np.exp(lw - lw.max())
+    return w / w.sum()
+
+
+def combined(model):
+    """both batches, each weighted by its number of effective samples"""
+    B = [np.load(paths.cache('sbi', f'groupmore{b}{TAG}_{model}.npz')) for b in (1, 2)]
+    w = [weights(d['q'], d['lq'], d['y']) for d in B]
+    ess = np.array([1 / (v ** 2).sum() for v in w])
+    return np.concatenate([d['q'] for d in B]), np.concatenate([d['y'] for d in B]), np.concatenate([v * e for v, e in zip(w, ess)]) / ess.sum()
+
+
+def held_by_bin(model, theta, seed):
+    """fraction of trials holding the memory per bin of the longest Off period, one row per session (one simulation, read out for each)"""
+    p = S.params(model, theta)
+    v = np.array([float(p[k]) for k in S.fm.ORDER])
+    dw, held, _ = S.fm.sim(v, model == 'stp', N_ERR, seed)
+    E0, M, SD, AL = S.noise(N_ERR, dw.shape[1], seed + 1)
+    mus = np.maximum.accumulate([S.fm.mu_on(((c * dw + E0 - M) / SD)[:, 60:151].copy()) for c in readout.GAIN_GRID])
+    H = np.full((len(xo), S.B.NB), np.nan)
+    for i, mu in enumerate(xo[:, 28]):
+        if mus[0] <= mu <= mus[-1]:
+            x0 = readout.gain_for(mu, mus) * dw + E0
+            bins, h = S.B.bins(S.fm.stats((x0 - M) / SD, S.fm.threshold(x0, AL))[4]), 1.0
+            for k in range(S.B.NB):                                    # a bin with few simulated trials leans on the one before
+                h = H[i, k] = (held[bins == k].sum() + 5 * h) / ((bins == k).sum() + 5)
+    return H
+
+
+def main_errors(model):
+    q, _, w = combined(model)
+    k, c = np.unique(np.searchsorted(np.cumsum(w), (np.arange(N_DRAWS) + 0.5) / N_DRAWS), return_counts=True)       # systematic resampling
+    f = paths.cache('sbi', f'groupheld{TAG}_{model}.npz')
+    H = np.load(f)['H'] if os.path.exists(f) and np.array_equal(np.load(f)['theta'], q[k]) else np.zeros((0, len(xo), S.B.NB))
+    while len(H) < len(k):
+        H = np.r_[H, Parallel(4)(delayed(held_by_bin)(model, q[i, :-1], 7 * 10**8 + 10 * int(i)) for i in k[len(H):len(H) + 40])]
+        np.savez(f, H=H, theta=q[k], count=c)
+        print(len(H), 'of', len(k), flush=True)
+
+
 if __name__ == '__main__':
-    {'fit': main_fit, 'final': main_final}[sys.argv[1]](sys.argv[2])
+    {'fit': main_fit, 'final': main_final, 'more': main_more, 'errors': main_errors}[sys.argv[1]](sys.argv[2])
