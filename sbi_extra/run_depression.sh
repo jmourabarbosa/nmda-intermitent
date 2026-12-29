@@ -10,3 +10,4 @@ done
 python -W ignore sbi_plots.py more
 python -W ignore sbi_extra/depression_posterior.py
 python -W ignore sbi_extra/compare_errors.py
+python -W ignore sbi_extra/three_models.py
