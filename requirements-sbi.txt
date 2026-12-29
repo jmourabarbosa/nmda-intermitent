@@ -1,0 +1,13 @@
+# standalone: all that the sbi_*.py scripts need (python 3.13; instead of requirements.txt, no R)
+# torch: pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu   (first, for the smaller CPU build)
+torch==2.16.0
+Brian2==2.11.0
+joblib==1.6.0
+matplotlib==3.11.2
+numba==0.68.1
+numpy==2.5.5
+pandas==3.1.2
+PyBADS==1.5.1
+sbi==0.28.1
+scikit-learn==1.10.0
+scipy==1.18.1

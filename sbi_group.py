@@ -32,6 +32,8 @@ if TAG == 'wide':
     ROUNDS = 10 if 'stpd' in sys.argv else 5
 BATCHES = (1, 2, 3) if 'stpd' in sys.argv else (1, 2)
 N_MORE, CHUNK, N_CAL, N_DRAWS, N_ERR = 5000, 500, 60, 400, 10000      # more: samples per batch, per save, calibration; errors: samples, trials
+JOBS = int(os.environ.get('SBI_JOBS', os.cpu_count()))                  # cores; the results do not depend on it
+CHUNK, HELD = max(CHUNK, 20 * JOBS), max(40, 4 * JOBS)                 # simulations between two saves
 LOG_S = np.log((0.05, 3.0))                                            # model error, in units of the misfit (readout.loss)^(1/2)
 W = np.r_[6 * np.array(list(readout.LOSS_SCALE.values())) ** 2, np.full(22, 1 / 50)]       # misfit = sum((x - data)^2 / W)
 T = lambda a: torch.as_tensor(np.asarray(a), dtype=torch.float32)
@@ -58,7 +60,7 @@ def loglik(x, logs, o=obs):
 
 
 def simulate(model, thetas, seed, n=N):
-    return np.array(Parallel(4)(delayed(lambda t, s: S.simulate(model, t, MU, n, s)[0])(t, seed + 10 * i) for i, t in enumerate(thetas)))[:, :28]
+    return np.array(Parallel(JOBS)(delayed(lambda t, s: S.simulate(model, t, MU, n, s)[0])(t, seed + 10 * i) for i, t in enumerate(thetas)))[:, :28]
 
 
 def direct_fits(model):
@@ -79,7 +81,7 @@ class Emulator:
         self.m, self.sd = x[ok].mean(0), x[ok].std(0)
         y = (x[ok] - self.m) / np.sqrt(W)
         run = lambda f, *a: f.fit(*a)
-        nets = Parallel(4)([delayed(run)(MLPRegressor(hidden_layer_sizes=(128, 128), activation='tanh', alpha=1e-3, early_stopping=True, n_iter_no_change=30, max_iter=1500, random_state=k),
+        nets = Parallel(JOBS)([delayed(run)(MLPRegressor(hidden_layer_sizes=(128, 128), activation='tanh', alpha=1e-3, early_stopping=True, n_iter_no_change=30, max_iter=1500, random_state=k),
                                          z[ok], y) for k in range(6)]
                            + [delayed(run)(MLPClassifier(hidden_layer_sizes=(64, 64), alpha=1e-2, early_stopping=True, max_iter=1000, random_state=k), z, ok) for k in range(2)])
         self.nets, self.valid = ([[np.array(q) for q in zip(*(getattr(n, a) for n in g))] for a in ('coefs_', 'intercepts_')] for g in (nets[:6], nets[6:]))
@@ -214,7 +216,7 @@ def main_final(model):
     for j in rng.choice(np.flatnonzero(ok), 40, replace=False):
         o = y[j] + rng.multivariate_normal(np.zeros(28), COV + np.diag(np.exp(2 * q[j, -1]) * W))
         ranks.append((o, q[j, 0]))
-    P = Parallel(4)(delayed(posterior)(model, em, o, 300, 20, i) for i, (o, _) in enumerate(ranks))
+    P = Parallel(JOBS)(delayed(posterior)(model, em, o, 300, 20, i) for i, (o, _) in enumerate(ranks))
     u = np.array([(a[:, 0] < t).mean() for a, (_, t) in zip(P, ranks)])
     print(f'calibration: truth inside the 95% interval {((u > .025) & (u < .975)).mean():.2f}, inside 50% {((u > .25) & (u < .75)).mean():.2f}, correlation {np.corrcoef([np.median(a[:, 0]) for a in P], [t for _, t in ranks])[0, 1]:.2f}')
 
@@ -244,7 +246,7 @@ def main_more(model):
     print(f'misfit: median, 95% {np.percentile(misfit(y[k]), (50, 2.5, 97.5)).round(2)}', flush=True)
     j = rng.choice(np.flatnonzero(ok), N_CAL, replace=False)            # calibration around the data: truth = posterior samples
     o = [y[i] + rng.multivariate_normal(np.zeros(28), COV + np.diag(np.exp(2 * q[i, -1]) * W)) for i in j]
-    P = Parallel(4)(delayed(posterior)(model, em, v, 300, 20, i) for i, v in enumerate(o))
+    P = Parallel(JOBS)(delayed(posterior)(model, em, v, 300, 20, i) for i, v in enumerate(o))
     u = np.array([(a[:, 0] < t).mean() for a, t in zip(P, q[j, 0])])
     print(f'calibration: truth inside the 95% interval {((u > .025) & (u < .975)).mean():.2f}, inside 50% {((u > .25) & (u < .75)).mean():.2f}, mean rank {u.mean():.2f}')
 
@@ -284,7 +286,7 @@ def main_errors(model):
     f = paths.cache('sbi', f'groupheld{TAG}_{model}.npz')
     H = np.load(f)['H'] if os.path.exists(f) and np.array_equal(np.load(f)['theta'], q[k]) else np.zeros((0, len(xo), S.B.NB))
     while len(H) < len(k):
-        H = np.r_[H, Parallel(4)(delayed(held_by_bin)(model, q[i, :-1], 7 * 10**8 + 10 * int(i)) for i in k[len(H):len(H) + 40])]
+        H = np.r_[H, Parallel(JOBS)(delayed(held_by_bin)(model, q[i, :-1], 7 * 10**8 + 10 * int(i)) for i in k[len(H):len(H) + HELD])]
         np.savez(f, H=H, theta=q[k], count=c)
         print(len(H), 'of', len(k), flush=True)
 
