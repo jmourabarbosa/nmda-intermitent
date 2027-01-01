@@ -11,7 +11,8 @@ dependencies = ["numpy", "scipy", "pandas", "matplotlib", "scikit-learn", "jobli
                 "netrep @ git+https://github.com/ahwillia/netrep", "jupyter"]
 
 [project.optional-dependencies]
-sbi = ["emcee", "h5py", "corner"] # scripts/sbi_run.py and figure_notebooks/figSBI.ipynb only
+sbi = ["emcee", "h5py", "corner"] # scripts/sbi_run.py, sbi_tables.py and figure_notebooks/figSBI.ipynb only
+sbi-gpu = ["emcee", "h5py", "corner", "numba-cuda[cu12]"] # the same on an NVIDIA GPU: scripts/sbi_gpu.py, sbi_noise.py, sbi_protocol.py
 
 [tool.setuptools]
 packages = ["nmdaint", "plots"]

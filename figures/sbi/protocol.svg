@@ -1,0 +1,947 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="684pt" height="158.4pt" viewBox="0 0 684 158.4" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2027-01-01T13:51:52.271277</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 158.4 
+L 684 158.4 
+L 684 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 114.048287 129.262367 
+L 233.364167 129.262367 
+L 233.364167 16.880665 
+L 114.048287 16.880665 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 114.048287 124.154108 
+L 215.249847 124.154108 
+L 215.249847 110.062359 
+L 114.048287 110.062359 
+z
+" clip-path="url(#p08acc7c154)" style="opacity: 0.6"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 114.048287 106.539421 
+L 202.775914 106.539421 
+L 202.775914 92.447672 
+L 114.048287 92.447672 
+z
+" clip-path="url(#p08acc7c154)" style="opacity: 0.6"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 114.048287 88.924735 
+L 203.101321 88.924735 
+L 203.101321 74.832985 
+L 114.048287 74.832985 
+z
+" clip-path="url(#p08acc7c154)" style="opacity: 0.6"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 114.048287 71.310048 
+L 198.220217 71.310048 
+L 198.220217 57.218298 
+L 114.048287 57.218298 
+z
+" clip-path="url(#p08acc7c154)" style="opacity: 0.6"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 114.048287 53.695361 
+L 205.596108 53.695361 
+L 205.596108 39.603611 
+L 114.048287 39.603611 
+z
+" clip-path="url(#p08acc7c154)" style="opacity: 0.6"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 114.048287 36.080674 
+L 184.553125 36.080674 
+L 184.553125 21.988925 
+L 114.048287 21.988925 
+z
+" clip-path="url(#p08acc7c154)" style="opacity: 0.6"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <defs>
+       <path id="m727bc0a821" d="M 0 0 
+L 0 2.5 
+" style="stroke: #000000; stroke-width: 0.6"/>
+      </defs>
+      <g>
+       <use xlink:href="#m727bc0a821" x="114.048287" y="129.262367" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_1">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: middle" x="114.048287" y="140.722573" transform="rotate(-0 114.048287 140.722573)">0.00</text>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_2">
+      <g>
+       <use xlink:href="#m727bc0a821" x="141.165532" y="129.262367" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_2">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: middle" x="141.165532" y="140.722573" transform="rotate(-0 141.165532 140.722573)">0.25</text>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_3">
+      <g>
+       <use xlink:href="#m727bc0a821" x="168.282778" y="129.262367" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_3">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: middle" x="168.282778" y="140.722573" transform="rotate(-0 168.282778 140.722573)">0.50</text>
+     </g>
+    </g>
+    <g id="xtick_4">
+     <g id="line2d_4">
+      <g>
+       <use xlink:href="#m727bc0a821" x="195.400023" y="129.262367" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_4">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: middle" x="195.400023" y="140.722573" transform="rotate(-0 195.400023 140.722573)">0.75</text>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_5">
+      <g>
+       <use xlink:href="#m727bc0a821" x="222.517269" y="129.262367" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_5">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: middle" x="222.517269" y="140.722573" transform="rotate(-0 222.517269 140.722573)">1.00</text>
+     </g>
+    </g>
+    <g id="text_6">
+     <!-- $R^2$ of log τ -->
+     <g transform="translate(154.113727 153.610942)">
+      <text>
+       <tspan x="0" y="-0.704688" style="font-style: italic; font-size: 8.5px; font-family: 'Liberation Sans'">R</tspan>
+       <tspan x="6.694964" y="-3.84375" style="font-size: 5.95px; font-family: 'Liberation Sans'">2</tspan>
+       <tspan x="10.228289" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'"> </tspan>
+       <tspan x="12.589862" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">o</tspan>
+       <tspan x="17.317157" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">f</tspan>
+       <tspan x="19.678729" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'"> </tspan>
+       <tspan x="22.040301" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">l</tspan>
+       <tspan x="23.928729" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">o</tspan>
+       <tspan x="28.656024" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">g</tspan>
+       <tspan x="33.383319" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'"> </tspan>
+       <tspan x="35.744891" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">τ</tspan>
+      </text>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_6">
+      <defs>
+       <path id="m5df0bf6503" d="M 0 0 
+L -2.5 0 
+" style="stroke: #000000; stroke-width: 0.6"/>
+      </defs>
+      <g>
+       <use xlink:href="#m5df0bf6503" x="114.048287" y="117.108234" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_7">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: end" x="108.048287" y="119.838336" transform="rotate(-0 108.048287 119.838336)">now + silencing</text>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_7">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="114.048287" y="99.493547" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_8">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: end" x="108.048287" y="102.223649" transform="rotate(-0 108.048287 102.223649)">now + decoded trace + errors</text>
+     </g>
+    </g>
+    <g id="ytick_3">
+     <g id="line2d_8">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="114.048287" y="81.87886" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_9">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: end" x="108.048287" y="84.608962" transform="rotate(-0 108.048287 84.608962)">now + decoded trace</text>
+     </g>
+    </g>
+    <g id="ytick_4">
+     <g id="line2d_9">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="114.048287" y="64.264173" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_10">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: end" x="108.048287" y="66.994276" transform="rotate(-0 108.048287 66.994276)">now, other parameters known</text>
+     </g>
+    </g>
+    <g id="ytick_5">
+     <g id="line2d_10">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="114.048287" y="46.649486" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_11">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: end" x="108.048287" y="49.379589" transform="rotate(-0 108.048287 49.379589)">now, if the model fitted perfectly</text>
+     </g>
+    </g>
+    <g id="ytick_6">
+     <g id="line2d_11">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="114.048287" y="29.034799" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_12">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: end" x="108.048287" y="31.764902" transform="rotate(-0 108.048287 31.764902)">On/Off statistics (now)</text>
+     </g>
+    </g>
+   </g>
+   <g id="patch_9">
+    <path d="M 114.048287 129.262367 
+L 114.048287 16.880665 
+" style="fill: none; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 114.048287 129.262367 
+L 233.364167 129.262367 
+" style="fill: none; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_13">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="217.419227" y="118.919757" transform="rotate(-0 217.419227 118.919757)">0.93</text>
+   </g>
+   <g id="text_14">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="204.945294" y="101.30507" transform="rotate(-0 204.945294 101.30507)">0.82</text>
+   </g>
+   <g id="text_15">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="205.270701" y="83.690383" transform="rotate(-0 205.270701 83.690383)">0.82</text>
+   </g>
+   <g id="text_16">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="200.389597" y="66.075696" transform="rotate(-0 200.389597 66.075696)">0.78</text>
+   </g>
+   <g id="text_17">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="207.765487" y="48.46101" transform="rotate(-0 207.765487 48.46101)">0.84</text>
+   </g>
+   <g id="text_18">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="186.722505" y="30.846323" transform="rotate(-0 186.722505 30.846323)">0.65</text>
+   </g>
+   <g id="text_19">
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="90.185111" y="10.280905" transform="rotate(-0 90.185111 10.280905)">a</text>
+   </g>
+   <g id="text_20">
+    <!-- NMDA: $τ_N$ -->
+    <g transform="translate(114.048287 10.880665)">
+     <text>
+      <tspan x="0" y="-0.5" style="font-size: 8px; font-family: 'Liberation Sans'">N</tspan>
+      <tspan x="5.777344" y="-0.5" style="font-size: 8px; font-family: 'Liberation Sans'">M</tspan>
+      <tspan x="12.441406" y="-0.5" style="font-size: 8px; font-family: 'Liberation Sans'">D</tspan>
+      <tspan x="18.21875" y="-0.5" style="font-size: 8px; font-family: 'Liberation Sans'">A</tspan>
+      <tspan x="23.554688" y="-0.5" style="font-size: 8px; font-family: 'Liberation Sans'">:</tspan>
+      <tspan x="25.777344" y="-0.5" style="font-size: 8px; font-family: 'Liberation Sans'"> </tspan>
+      <tspan x="28" y="-0.5" style="font-style: italic; font-size: 8px; font-family: 'Liberation Sans'">τ</tspan>
+      <tspan x="30.992188" y="0.770313" style="font-style: italic; font-size: 5.6px; font-family: 'Liberation Sans'">N</tspan>
+     </text>
+    </g>
+   </g>
+  </g>
+  <g id="axes_2">
+   <g id="patch_11">
+    <path d="M 263.260151 129.262367 
+L 382.576031 129.262367 
+L 382.576031 16.880665 
+L 263.260151 16.880665 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 263.260151 124.154108 
+L 344.720357 124.154108 
+L 344.720357 110.062359 
+L 263.260151 110.062359 
+z
+" clip-path="url(#p8c61fc2155)" style="fill: #2b83ba; opacity: 0.6"/>
+   </g>
+   <g id="patch_13">
+    <path d="M 263.260151 106.539421 
+L 304.478364 106.539421 
+L 304.478364 92.447672 
+L 263.260151 92.447672 
+z
+" clip-path="url(#p8c61fc2155)" style="fill: #2b83ba; opacity: 0.6"/>
+   </g>
+   <g id="patch_14">
+    <path d="M 263.260151 88.924735 
+L 299.705729 88.924735 
+L 299.705729 74.832985 
+L 263.260151 74.832985 
+z
+" clip-path="url(#p8c61fc2155)" style="fill: #2b83ba; opacity: 0.6"/>
+   </g>
+   <g id="patch_15">
+    <path d="M 263.260151 71.310048 
+L 302.417454 71.310048 
+L 302.417454 57.218298 
+L 263.260151 57.218298 
+z
+" clip-path="url(#p8c61fc2155)" style="fill: #2b83ba; opacity: 0.6"/>
+   </g>
+   <g id="patch_16">
+    <path d="M 263.260151 53.695361 
+L 303.176737 53.695361 
+L 303.176737 39.603611 
+L 263.260151 39.603611 
+z
+" clip-path="url(#p8c61fc2155)" style="fill: #2b83ba; opacity: 0.6"/>
+   </g>
+   <g id="patch_17">
+    <path d="M 263.260151 36.080674 
+L 299.922667 36.080674 
+L 299.922667 21.988925 
+L 263.260151 21.988925 
+z
+" clip-path="url(#p8c61fc2155)" style="fill: #2b83ba; opacity: 0.6"/>
+   </g>
+   <g id="matplotlib.axis_3">
+    <g id="xtick_6">
+     <g id="line2d_12">
+      <g>
+       <use xlink:href="#m727bc0a821" x="263.260151" y="129.262367" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_21">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: middle" x="263.260151" y="140.722573" transform="rotate(-0 263.260151 140.722573)">0.00</text>
+     </g>
+    </g>
+    <g id="xtick_7">
+     <g id="line2d_13">
+      <g>
+       <use xlink:href="#m727bc0a821" x="290.377397" y="129.262367" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_22">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: middle" x="290.377397" y="140.722573" transform="rotate(-0 290.377397 140.722573)">0.25</text>
+     </g>
+    </g>
+    <g id="xtick_8">
+     <g id="line2d_14">
+      <g>
+       <use xlink:href="#m727bc0a821" x="317.494642" y="129.262367" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_23">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: middle" x="317.494642" y="140.722573" transform="rotate(-0 317.494642 140.722573)">0.50</text>
+     </g>
+    </g>
+    <g id="xtick_9">
+     <g id="line2d_15">
+      <g>
+       <use xlink:href="#m727bc0a821" x="344.611888" y="129.262367" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_24">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: middle" x="344.611888" y="140.722573" transform="rotate(-0 344.611888 140.722573)">0.75</text>
+     </g>
+    </g>
+    <g id="xtick_10">
+     <g id="line2d_16">
+      <g>
+       <use xlink:href="#m727bc0a821" x="371.729133" y="129.262367" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_25">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: middle" x="371.729133" y="140.722573" transform="rotate(-0 371.729133 140.722573)">1.00</text>
+     </g>
+    </g>
+    <g id="text_26">
+     <!-- $R^2$ of log τ -->
+     <g transform="translate(303.325591 153.610942)">
+      <text>
+       <tspan x="0" y="-0.704688" style="font-style: italic; font-size: 8.5px; font-family: 'Liberation Sans'">R</tspan>
+       <tspan x="6.694964" y="-3.84375" style="font-size: 5.95px; font-family: 'Liberation Sans'">2</tspan>
+       <tspan x="10.228289" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'"> </tspan>
+       <tspan x="12.589862" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">o</tspan>
+       <tspan x="17.317157" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">f</tspan>
+       <tspan x="19.678729" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'"> </tspan>
+       <tspan x="22.040301" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">l</tspan>
+       <tspan x="23.928729" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">o</tspan>
+       <tspan x="28.656024" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">g</tspan>
+       <tspan x="33.383319" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'"> </tspan>
+       <tspan x="35.744891" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">τ</tspan>
+      </text>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_4">
+    <g id="ytick_7">
+     <g id="line2d_17">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="263.260151" y="117.108234" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_8">
+     <g id="line2d_18">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="263.260151" y="99.493547" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_9">
+     <g id="line2d_19">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="263.260151" y="81.87886" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_10">
+     <g id="line2d_20">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="263.260151" y="64.264173" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_11">
+     <g id="line2d_21">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="263.260151" y="46.649486" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_12">
+     <g id="line2d_22">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="263.260151" y="29.034799" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="patch_18">
+    <path d="M 263.260151 129.262367 
+L 263.260151 16.880665 
+" style="fill: none; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_19">
+    <path d="M 263.260151 129.262367 
+L 382.576031 129.262367 
+" style="fill: none; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_27">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="346.889736" y="118.919757" transform="rotate(-0 346.889736 118.919757)">0.75</text>
+   </g>
+   <g id="text_28">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="306.647744" y="101.30507" transform="rotate(-0 306.647744 101.30507)">0.38</text>
+   </g>
+   <g id="text_29">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="301.875109" y="83.690383" transform="rotate(-0 301.875109 83.690383)">0.34</text>
+   </g>
+   <g id="text_30">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="304.586833" y="66.075696" transform="rotate(-0 304.586833 66.075696)">0.36</text>
+   </g>
+   <g id="text_31">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="305.346116" y="48.46101" transform="rotate(-0 305.346116 48.46101)">0.37</text>
+   </g>
+   <g id="text_32">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="302.092047" y="30.846323" transform="rotate(-0 302.092047 30.846323)">0.34</text>
+   </g>
+   <g id="text_33">
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="239.396975" y="10.280905" transform="rotate(-0 239.396975 10.280905)">b</text>
+   </g>
+   <g id="text_34">
+    <!-- STP: $τ_f$ -->
+    <g transform="translate(263.260151 10.880665)">
+     <text>
+      <tspan x="0" y="-0.40625" style="font-size: 8px; font-family: 'Liberation Sans'">S</tspan>
+      <tspan x="5.335938" y="-0.40625" style="font-size: 8px; font-family: 'Liberation Sans'">T</tspan>
+      <tspan x="10.222656" y="-0.40625" style="font-size: 8px; font-family: 'Liberation Sans'">P</tspan>
+      <tspan x="15.558594" y="-0.40625" style="font-size: 8px; font-family: 'Liberation Sans'">:</tspan>
+      <tspan x="17.78125" y="-0.40625" style="font-size: 8px; font-family: 'Liberation Sans'"> </tspan>
+      <tspan x="20.003906" y="-0.40625" style="font-style: italic; font-size: 8px; font-family: 'Liberation Sans'">τ</tspan>
+      <tspan x="22.996094" y="0.864063" style="font-style: italic; font-size: 5.6px; font-family: 'Liberation Sans'">f</tspan>
+     </text>
+    </g>
+   </g>
+  </g>
+  <g id="axes_3">
+   <g id="patch_20">
+    <path d="M 412.472015 129.262367 
+L 531.787896 129.262367 
+L 531.787896 16.880665 
+L 412.472015 16.880665 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="patch_21">
+    <path d="M 412.472015 124.154108 
+L 472.021487 124.154108 
+L 472.021487 110.062359 
+L 412.472015 110.062359 
+z
+" clip-path="url(#pf1c5a70f95)" style="fill: #e08214; opacity: 0.6"/>
+   </g>
+   <g id="patch_22">
+    <path d="M 412.472015 106.539421 
+L 442.084048 106.539421 
+L 442.084048 92.447672 
+L 412.472015 92.447672 
+z
+" clip-path="url(#pf1c5a70f95)" style="fill: #e08214; opacity: 0.6"/>
+   </g>
+   <g id="patch_23">
+    <path d="M 412.472015 88.924735 
+L 436.660598 88.924735 
+L 436.660598 74.832985 
+L 412.472015 74.832985 
+z
+" clip-path="url(#pf1c5a70f95)" style="fill: #e08214; opacity: 0.6"/>
+   </g>
+   <g id="patch_24">
+    <path d="M 412.472015 71.310048 
+L 442.192516 71.310048 
+L 442.192516 57.218298 
+L 412.472015 57.218298 
+z
+" clip-path="url(#pf1c5a70f95)" style="fill: #e08214; opacity: 0.6"/>
+   </g>
+   <g id="patch_25">
+    <path d="M 412.472015 53.695361 
+L 438.504571 53.695361 
+L 438.504571 39.603611 
+L 412.472015 39.603611 
+z
+" clip-path="url(#pf1c5a70f95)" style="fill: #e08214; opacity: 0.6"/>
+   </g>
+   <g id="patch_26">
+    <path d="M 412.472015 36.080674 
+L 439.263854 36.080674 
+L 439.263854 21.988925 
+L 412.472015 21.988925 
+z
+" clip-path="url(#pf1c5a70f95)" style="fill: #e08214; opacity: 0.6"/>
+   </g>
+   <g id="matplotlib.axis_5">
+    <g id="xtick_11">
+     <g id="line2d_23">
+      <g>
+       <use xlink:href="#m727bc0a821" x="412.472015" y="129.262367" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_35">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: middle" x="412.472015" y="140.722573" transform="rotate(-0 412.472015 140.722573)">0.00</text>
+     </g>
+    </g>
+    <g id="xtick_12">
+     <g id="line2d_24">
+      <g>
+       <use xlink:href="#m727bc0a821" x="439.589261" y="129.262367" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_36">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: middle" x="439.589261" y="140.722573" transform="rotate(-0 439.589261 140.722573)">0.25</text>
+     </g>
+    </g>
+    <g id="xtick_13">
+     <g id="line2d_25">
+      <g>
+       <use xlink:href="#m727bc0a821" x="466.706506" y="129.262367" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_37">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: middle" x="466.706506" y="140.722573" transform="rotate(-0 466.706506 140.722573)">0.50</text>
+     </g>
+    </g>
+    <g id="xtick_14">
+     <g id="line2d_26">
+      <g>
+       <use xlink:href="#m727bc0a821" x="493.823752" y="129.262367" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_38">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: middle" x="493.823752" y="140.722573" transform="rotate(-0 493.823752 140.722573)">0.75</text>
+     </g>
+    </g>
+    <g id="xtick_15">
+     <g id="line2d_27">
+      <g>
+       <use xlink:href="#m727bc0a821" x="520.940998" y="129.262367" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_39">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: middle" x="520.940998" y="140.722573" transform="rotate(-0 520.940998 140.722573)">1.00</text>
+     </g>
+    </g>
+    <g id="text_40">
+     <!-- $R^2$ of log τ -->
+     <g transform="translate(452.537456 153.610942)">
+      <text>
+       <tspan x="0" y="-0.704688" style="font-style: italic; font-size: 8.5px; font-family: 'Liberation Sans'">R</tspan>
+       <tspan x="6.694964" y="-3.84375" style="font-size: 5.95px; font-family: 'Liberation Sans'">2</tspan>
+       <tspan x="10.228289" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'"> </tspan>
+       <tspan x="12.589862" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">o</tspan>
+       <tspan x="17.317157" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">f</tspan>
+       <tspan x="19.678729" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'"> </tspan>
+       <tspan x="22.040301" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">l</tspan>
+       <tspan x="23.928729" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">o</tspan>
+       <tspan x="28.656024" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">g</tspan>
+       <tspan x="33.383319" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'"> </tspan>
+       <tspan x="35.744891" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">τ</tspan>
+      </text>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_6">
+    <g id="ytick_13">
+     <g id="line2d_28">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="412.472015" y="117.108234" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_14">
+     <g id="line2d_29">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="412.472015" y="99.493547" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_15">
+     <g id="line2d_30">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="412.472015" y="81.87886" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_16">
+     <g id="line2d_31">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="412.472015" y="64.264173" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_17">
+     <g id="line2d_32">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="412.472015" y="46.649486" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_18">
+     <g id="line2d_33">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="412.472015" y="29.034799" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="patch_27">
+    <path d="M 412.472015 129.262367 
+L 412.472015 16.880665 
+" style="fill: none; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_28">
+    <path d="M 412.472015 129.262367 
+L 531.787896 129.262367 
+" style="fill: none; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_41">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="474.190866" y="118.919757" transform="rotate(-0 474.190866 118.919757)">0.55</text>
+   </g>
+   <g id="text_42">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="444.253427" y="101.30507" transform="rotate(-0 444.253427 101.30507)">0.27</text>
+   </g>
+   <g id="text_43">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="438.829978" y="83.690383" transform="rotate(-0 438.829978 83.690383)">0.22</text>
+   </g>
+   <g id="text_44">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="444.361896" y="66.075696" transform="rotate(-0 444.361896 66.075696)">0.27</text>
+   </g>
+   <g id="text_45">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="440.673951" y="48.46101" transform="rotate(-0 440.673951 48.46101)">0.24</text>
+   </g>
+   <g id="text_46">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="441.433234" y="30.846323" transform="rotate(-0 441.433234 30.846323)">0.25</text>
+   </g>
+   <g id="text_47">
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="388.608839" y="10.280905" transform="rotate(-0 388.608839 10.280905)">c</text>
+   </g>
+   <g id="text_48">
+    <!-- STP+D: $τ_f$ -->
+    <g transform="translate(412.472015 10.880665)">
+     <text>
+      <tspan x="0" y="-0.40625" style="font-size: 8px; font-family: 'Liberation Sans'">S</tspan>
+      <tspan x="5.335938" y="-0.40625" style="font-size: 8px; font-family: 'Liberation Sans'">T</tspan>
+      <tspan x="10.222656" y="-0.40625" style="font-size: 8px; font-family: 'Liberation Sans'">P</tspan>
+      <tspan x="15.558594" y="-0.40625" style="font-size: 8px; font-family: 'Liberation Sans'">+</tspan>
+      <tspan x="20.230469" y="-0.40625" style="font-size: 8px; font-family: 'Liberation Sans'">D</tspan>
+      <tspan x="26.007812" y="-0.40625" style="font-size: 8px; font-family: 'Liberation Sans'">:</tspan>
+      <tspan x="28.230469" y="-0.40625" style="font-size: 8px; font-family: 'Liberation Sans'"> </tspan>
+      <tspan x="30.453125" y="-0.40625" style="font-style: italic; font-size: 8px; font-family: 'Liberation Sans'">τ</tspan>
+      <tspan x="33.445312" y="0.864063" style="font-style: italic; font-size: 5.6px; font-family: 'Liberation Sans'">f</tspan>
+     </text>
+    </g>
+   </g>
+  </g>
+  <g id="axes_4">
+   <g id="patch_29">
+    <path d="M 561.68388 129.262367 
+L 680.99976 129.262367 
+L 680.99976 16.880665 
+L 561.68388 16.880665 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="patch_30">
+    <path d="M 561.68388 124.154108 
+L 588.801125 124.154108 
+L 588.801125 110.062359 
+L 561.68388 110.062359 
+z
+" clip-path="url(#pb318b013e6)" style="fill: #e08214; opacity: 0.6"/>
+   </g>
+   <g id="patch_31">
+    <path d="M 561.68388 106.539421 
+L 583.052269 106.539421 
+L 583.052269 92.447672 
+L 561.68388 92.447672 
+z
+" clip-path="url(#pb318b013e6)" style="fill: #e08214; opacity: 0.6"/>
+   </g>
+   <g id="patch_32">
+    <path d="M 561.68388 88.924735 
+L 581.425234 88.924735 
+L 581.425234 74.832985 
+L 561.68388 74.832985 
+z
+" clip-path="url(#pb318b013e6)" style="fill: #e08214; opacity: 0.6"/>
+   </g>
+   <g id="patch_33">
+    <path d="M 561.68388 71.310048 
+L 605.613817 71.310048 
+L 605.613817 57.218298 
+L 561.68388 57.218298 
+z
+" clip-path="url(#pb318b013e6)" style="fill: #e08214; opacity: 0.6"/>
+   </g>
+   <g id="patch_34">
+    <path d="M 561.68388 53.695361 
+L 576.761068 53.695361 
+L 576.761068 39.603611 
+L 561.68388 39.603611 
+z
+" clip-path="url(#pb318b013e6)" style="fill: #e08214; opacity: 0.6"/>
+   </g>
+   <g id="patch_35">
+    <path d="M 561.68388 36.080674 
+L 565.480294 36.080674 
+L 565.480294 21.988925 
+L 561.68388 21.988925 
+z
+" clip-path="url(#pb318b013e6)" style="fill: #e08214; opacity: 0.6"/>
+   </g>
+   <g id="matplotlib.axis_7">
+    <g id="xtick_16">
+     <g id="line2d_34">
+      <g>
+       <use xlink:href="#m727bc0a821" x="561.68388" y="129.262367" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_49">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: middle" x="561.68388" y="140.722573" transform="rotate(-0 561.68388 140.722573)">0.00</text>
+     </g>
+    </g>
+    <g id="xtick_17">
+     <g id="line2d_35">
+      <g>
+       <use xlink:href="#m727bc0a821" x="588.801125" y="129.262367" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_50">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: middle" x="588.801125" y="140.722573" transform="rotate(-0 588.801125 140.722573)">0.25</text>
+     </g>
+    </g>
+    <g id="xtick_18">
+     <g id="line2d_36">
+      <g>
+       <use xlink:href="#m727bc0a821" x="615.918371" y="129.262367" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_51">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: middle" x="615.918371" y="140.722573" transform="rotate(-0 615.918371 140.722573)">0.50</text>
+     </g>
+    </g>
+    <g id="xtick_19">
+     <g id="line2d_37">
+      <g>
+       <use xlink:href="#m727bc0a821" x="643.035616" y="129.262367" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_52">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: middle" x="643.035616" y="140.722573" transform="rotate(-0 643.035616 140.722573)">0.75</text>
+     </g>
+    </g>
+    <g id="xtick_20">
+     <g id="line2d_38">
+      <g>
+       <use xlink:href="#m727bc0a821" x="670.152862" y="129.262367" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+     <g id="text_53">
+      <text style="font-size: 7.5px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: middle" x="670.152862" y="140.722573" transform="rotate(-0 670.152862 140.722573)">1.00</text>
+     </g>
+    </g>
+    <g id="text_54">
+     <!-- $R^2$ of log τ -->
+     <g transform="translate(601.74932 153.610942)">
+      <text>
+       <tspan x="0" y="-0.704688" style="font-style: italic; font-size: 8.5px; font-family: 'Liberation Sans'">R</tspan>
+       <tspan x="6.694964" y="-3.84375" style="font-size: 5.95px; font-family: 'Liberation Sans'">2</tspan>
+       <tspan x="10.228289" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'"> </tspan>
+       <tspan x="12.589862" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">o</tspan>
+       <tspan x="17.317157" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">f</tspan>
+       <tspan x="19.678729" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'"> </tspan>
+       <tspan x="22.040301" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">l</tspan>
+       <tspan x="23.928729" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">o</tspan>
+       <tspan x="28.656024" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">g</tspan>
+       <tspan x="33.383319" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'"> </tspan>
+       <tspan x="35.744891" y="-0.704688" style="font-size: 8.5px; font-family: 'Liberation Sans'">τ</tspan>
+      </text>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_8">
+    <g id="ytick_19">
+     <g id="line2d_39">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="561.68388" y="117.108234" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_20">
+     <g id="line2d_40">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="561.68388" y="99.493547" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_21">
+     <g id="line2d_41">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="561.68388" y="81.87886" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_22">
+     <g id="line2d_42">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="561.68388" y="64.264173" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_23">
+     <g id="line2d_43">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="561.68388" y="46.649486" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_24">
+     <g id="line2d_44">
+      <g>
+       <use xlink:href="#m5df0bf6503" x="561.68388" y="29.034799" style="stroke: #000000; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="patch_36">
+    <path d="M 561.68388 129.262367 
+L 561.68388 16.880665 
+" style="fill: none; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_37">
+    <path d="M 561.68388 129.262367 
+L 680.99976 129.262367 
+" style="fill: none; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_55">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="590.970505" y="118.919757" transform="rotate(-0 590.970505 118.919757)">0.25</text>
+   </g>
+   <g id="text_56">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="585.221649" y="101.30507" transform="rotate(-0 585.221649 101.30507)">0.20</text>
+   </g>
+   <g id="text_57">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="583.594614" y="83.690383" transform="rotate(-0 583.594614 83.690383)">0.18</text>
+   </g>
+   <g id="text_58">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="607.783197" y="66.075696" transform="rotate(-0 607.783197 66.075696)">0.41</text>
+   </g>
+   <g id="text_59">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="578.930448" y="48.46101" transform="rotate(-0 578.930448 48.46101)">0.14</text>
+   </g>
+   <g id="text_60">
+    <text style="font-size: 7px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="567.649674" y="30.846323" transform="rotate(-0 567.649674 30.846323)">0.04</text>
+   </g>
+   <g id="text_61">
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Arial', 'Helvetica', 'Liberation Sans', sans-serif; text-anchor: start" x="537.820704" y="10.280905" transform="rotate(-0 537.820704 10.280905)">d</text>
+   </g>
+   <g id="text_62">
+    <!-- STP+D: $τ_d$ -->
+    <g transform="translate(561.68388 10.880665)">
+     <text>
+      <tspan x="0" y="-0.40625" style="font-size: 8px; font-family: 'Liberation Sans'">S</tspan>
+      <tspan x="5.335938" y="-0.40625" style="font-size: 8px; font-family: 'Liberation Sans'">T</tspan>
+      <tspan x="10.222656" y="-0.40625" style="font-size: 8px; font-family: 'Liberation Sans'">P</tspan>
+      <tspan x="15.558594" y="-0.40625" style="font-size: 8px; font-family: 'Liberation Sans'">+</tspan>
+      <tspan x="20.230469" y="-0.40625" style="font-size: 8px; font-family: 'Liberation Sans'">D</tspan>
+      <tspan x="26.007812" y="-0.40625" style="font-size: 8px; font-family: 'Liberation Sans'">:</tspan>
+      <tspan x="28.230469" y="-0.40625" style="font-size: 8px; font-family: 'Liberation Sans'"> </tspan>
+      <tspan x="30.453125" y="-0.40625" style="font-style: italic; font-size: 8px; font-family: 'Liberation Sans'">τ</tspan>
+      <tspan x="33.445312" y="0.864063" style="font-style: italic; font-size: 5.6px; font-family: 'Liberation Sans'">d</tspan>
+     </text>
+    </g>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p08acc7c154">
+   <rect x="114.048287" y="16.880665" width="119.31588" height="112.381702"/>
+  </clipPath>
+  <clipPath id="p8c61fc2155">
+   <rect x="263.260151" y="16.880665" width="119.31588" height="112.381702"/>
+  </clipPath>
+  <clipPath id="pf1c5a70f95">
+   <rect x="412.472015" y="16.880665" width="119.31588" height="112.381702"/>
+  </clipPath>
+  <clipPath id="pb318b013e6">
+   <rect x="561.68388" y="16.880665" width="119.31588" height="112.381702"/>
+  </clipPath>
+ </defs>
+</svg>

@@ -28,6 +28,11 @@ def values(model, x):
     return {k: np.exp(v) if k in LOG else v for k, v in zip(PRIOR[model], x.T)}
 
 
+def points(model, p):
+    """The inverse of `values`: one row per point, LOG parameters as logarithms (p: columns or a table)."""
+    return np.array([np.log(p[k]) if k in LOG else p[k] for k in PRIOR[model]]).T
+
+
 def params(model, p):
     """Model parameters (ratemodel.params, as in scripts/refit_tau.py) of one set of `values`."""
     m = RATE_MODEL[model]

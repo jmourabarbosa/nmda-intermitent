@@ -60,9 +60,9 @@ def infer(model, run):
     return sampler.get_chain()
 
 
-def predict(model, p, seed, counts):
-    """Step 3 for one posterior sample (p: its parameter values)."""
-    r = fastmodel.evaluate(sbi_model.params(model, p), N_TEST, seed)
+def predict(model, p, seed, counts, n=N_TEST):
+    """Step 3 for one posterior sample (p: its parameter values), n trials."""
+    r = fastmodel.evaluate(sbi_model.params(model, p), n, seed)
     b = behaviour.bins(r['longest_off'])
     H = (np.bincount(b, weights=r['held'], minlength=behaviour.NB) + 0.5) / (np.bincount(b, minlength=behaviour.NB) + 1)   # as ll_gain
     correct = behaviour.p_correct(H, behaviour.P0[behaviour.best_tau(counts[1], counts[0], H[None])[1]])

@@ -1,14 +1,23 @@
-# MCMC runs of the rate models (scripts/sbi_run.py), 29-30 December 2026
+# MCMC of the rate models, December 2026
 
-Run with `scripts/sbi_gpu10k.py`: the trials simulated on the GPU (`nmdaint/gpumodel.py`) and the decoder's noise drawn with numpy's Generator
-(`nmdaint/fastnoise.py`), everything else as in `scripts/sbi_run.py`. Settings: `SBI_TRIALS=10000`, `SBI_STEPS=5000`, 2 runs of 24 walkers per model.
+Plots: `figure_notebooks/sbi_results.ipynb`. Models: `nmda`, `stp`, `stpd` (STP with depression).
 
-- `chain_MODEL.csv`, `posterior_MODEL.csv`: the tables of `scripts/sbi_run.py` (every 20th step; 500 samples with their predictions).
-- `chains/MODEL_RUN_10000trials.npz`: every step. `x` (steps x walkers x parameters, logarithms where `log` is true, in the order of `names`) and `log_prob`.
-  The first half of the steps is discarded.
-- `chains/MODEL_RUN_2112trials_start.npz`: the shorter runs with 2,112 trials whose last step was the start of the runs above.
+| table | content | script |
+|---|---|---|
+| `chain_MODEL.csv` | fits to the recordings: every 100th step of the 24 walkers of both runs, and the log-likelihood; the second half of each run is kept | `sbi_tables.py chains` |
+| `posterior_MODEL.csv` | 500 samples of the second halves, simulated again with 10,000 trials: On/Off misfit, memory held, log-likelihood gain of the errors, P(correct) per bin of the longest Off period | `sbi_tables.py predictions` |
+| `convergence.csv` | test of convergence of every chain (`mcmc.convergence`); for the recordings also after fewer steps | `sbi_tables.py` |
+| `recovery_truth.csv` | the known parameters of the recovery (`more`: 0 for `clean`, `full` and `run2`, 1 for `more`) and the data made from them: `x_` without, `data_` with the added differences | `sbi_gpu.py` |
+| `recovery.csv` | true value and posterior percentiles of every parameter in every recovery fit | `sbi_tables.py recovery` |
+| `recovery_posterior.csv` | 200 posterior samples of every recovery fit | `sbi_tables.py recovery` |
+| `noise.csv` | trials with the cued population ahead without dips, per posterior sample and size of the input noise | `sbi_noise.py` |
+| `protocol.csv` | share of log tau explained by different measurements | `sbi_protocol.py` |
 
-From about step 170-260 on, the jumps of emcee's `DEMove` also had 1/2, 1/4 and 1/8 of their usual size (`moves` in `scripts/sbi_gpu10k.py`): with the
-moves of `scripts/sbi_run.py`, 2-6% were accepted, and 7-23% afterwards.
+Sets of fits: `data` (recordings), `clean`, `full`, `run2`, `more` (recovery; see `scripts/sbi_gpu.py`).
 
-After 5,000 steps the fit of `stpd` was still improving: its chains are being continued.
+How the runs were made (on Tesla A100 and T4 GPUs; the scripts simplify the code of these runs, with the same results on the same random numbers):
+- The fits to the recordings started from shorter chains with 2,112 trials per simulation, not from the prior.
+- All 6 fits to the recordings converged, and 107 of the 120 recovery fits. The other 13, all STP or STP+D, stopped at 200,000 steps.
+- `posterior_MODEL.csv`: the trials were simulated on the GPU; `sbi_tables.py` does it on the CPU, so a new run gives the same samples with other simulation noise.
+- The recovery was started in parts on several GPUs, so a new `recovery_truth.csv` would have other random numbers.
+- The full chains (30 GB) are not in the repository.

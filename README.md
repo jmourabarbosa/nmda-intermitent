@@ -13,7 +13,7 @@ short-term-plasticity variant), and the spiking ring-attractor network.
 | `scripts/` | the few computations too heavy for a notebook; they write `results/` |
 | `results/` | outputs of `scripts/` (decoders of the recordings, the tau sweep, the refits at each time constant, spiking-network simulations) |
 | `plots/` | drawing only: `draw(...)` of each figure takes the notebook's results (`style.py`: shared style) |
-| `tests/` | the On/Off rule on hand-made traces, the parameters of the simulation-based inference and the synaptic depression (`pytest tests`) |
+| `tests/` | the On/Off rule on hand-made traces, the parameters, convergence and scores of the simulation-based inference, the synaptic depression, and the GPU code against the CPU code (`pytest tests`) |
 
 ### Methods (`nmdaint/`)
 
@@ -29,6 +29,9 @@ short-term-plasticity variant), and the spiking ring-attractor network.
 | `fastmodel.py` | the rate model, its read-out and the fit loss compiled with numba, for the refits of `scripts/refit_tau.py`; optional synaptic depression of the STP model (`tau_d`), for `sbi_model.py` |
 | `memory.py` | memory against silence and Off period length: single-dip test, tau_N sweep |
 | `sbi_model.py` | the parameters of the rate models (NMDA, STP, STP with depression) for simulation-based inference: limits of the prior, logarithms |
+| `mcmc.py` | MCMC of `scripts/sbi_gpu.py`: data vector, likelihood, moves, test of convergence |
+| `gpumodel.py` | `fastmodel.evaluate` for many parameter sets at once on the GPU (numba-cuda) |
+| `predictions.py` | the monkeys' errors predicted from posterior samples: correlation, slope, R², permutation tests, importance of the parameters |
 | `spiking.py` | LIF ring-attractor network (Brian 2) |
 | `spiking_readout.py` | reading the network out like the data; On/Off tuning of held-out cells |
 | `population.py` | split-half PCA plane (scikit-learn) and Procrustes shape similarity (netrep) of On, Off and pre-cue activity (data and network) |
@@ -51,6 +54,7 @@ per trial), `on_mean`, `on_median`, `off_mean`, `off_median` (lengths, ms), `fra
 | S4, S5 | `figS4.ipynb`, `figS5.ipynb` | control without dips, STP model (2-4 min) | the data's On/Off statistics |
 | S6 | `figS6.ipynb` | single-dip test (4 min) | per-trial statistics; refits at each time constant |
 | SBI | `figSBI.ipynb` | - | posterior of the rate models, its checks and predicted errors (`scripts/sbi_run.py`); per-trial statistics |
+| - | `sbi_results.ipynb` | scores and importance of the parameters (2 min) | all tables of `results/sbi/`: converged fits to the recordings, recovery of known time constants; plots in `figures/sbi/` |
 
 ## Running
 
@@ -73,6 +77,11 @@ python scripts/spiking.py           # network simulations, ~3 h on 4 cores
 python scripts/fit.py               # refits of both models, ~2 h on 4 cores (the figures use the published fits)
 python scripts/sbi_run.py           # posterior of the rate models by simulation-based inference, ~20 h on 4 cores, after
                                     # recordings; needs pip install -e .[sbi] (emcee, h5py, corner)
+# the same until convergence, and the recovery of known time constants, on NVIDIA GPUs: pip install -e .[sbi-gpu]
+python scripts/sbi_gpu.py data      # also clean, full, run2, more (recovery); days on one GPU: give each GPU some of the chains
+python scripts/sbi_tables.py        # results/sbi/ from the chains, ~1.5 h on 4 cores
+python scripts/sbi_noise.py         # tolerance to input noise, 1 min
+python scripts/sbi_protocol.py      # measurements that would recover the time constants, 30 min
 ```
 
 The notebooks only need `results/`, which is committed.

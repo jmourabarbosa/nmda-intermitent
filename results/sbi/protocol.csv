@@ -1,0 +1,25 @@
+model,parameter,measurements,sets,r2
+nmda,tau_N,On/Off statistics (now),1600,0.650
+nmda,tau_N,"now, if the model fitted perfectly",1600,0.844
+nmda,tau_N,"now, other parameters known",1600,0.776
+nmda,tau_N,now + decoded trace,1600,0.821
+nmda,tau_N,now + decoded trace + errors,1600,0.818
+nmda,tau_N,now + silencing,1600,0.933
+stp,tau_f,On/Off statistics (now),1489,0.338
+stp,tau_f,"now, if the model fitted perfectly",1489,0.368
+stp,tau_f,"now, other parameters known",1489,0.361
+stp,tau_f,now + decoded trace,1489,0.336
+stp,tau_f,now + decoded trace + errors,1489,0.380
+stp,tau_f,now + silencing,1489,0.751
+stpd,tau_f,On/Off statistics (now),1592,0.247
+stpd,tau_f,"now, if the model fitted perfectly",1592,0.240
+stpd,tau_f,"now, other parameters known",1592,0.274
+stpd,tau_f,now + decoded trace,1592,0.223
+stpd,tau_f,now + decoded trace + errors,1592,0.273
+stpd,tau_f,now + silencing,1592,0.549
+stpd,tau_d,On/Off statistics (now),1592,0.035
+stpd,tau_d,"now, if the model fitted perfectly",1592,0.139
+stpd,tau_d,"now, other parameters known",1592,0.405
+stpd,tau_d,now + decoded trace,1592,0.182
+stpd,tau_d,now + decoded trace + errors,1592,0.197
+stpd,tau_d,now + silencing,1592,0.250
